@@ -2488,6 +2488,7 @@ export type DirectMessage = {
   text: string;
   read_at: string | null;
   created_at: string;
+  edited_at?: string | null;
 };
 
 export type Conversation = {
@@ -2529,7 +2530,7 @@ export async function fetchMessagesWith(otherId: string): Promise<DirectMessage[
   const uid = userData.user.id;
   const { data, error } = await supabase
     .from("direct_messages" as never)
-    .select("id, sender_id, recipient_id, text, read_at, created_at")
+    .select("id, sender_id, recipient_id, text, read_at, created_at, edited_at")
     .or(
       `and(sender_id.eq.${uid},recipient_id.eq.${otherId}),and(sender_id.eq.${otherId},recipient_id.eq.${uid})`,
     )
@@ -2547,6 +2548,22 @@ export async function sendDirectMessage(recipientId: string, text: string): Prom
   if (error) throw error;
   const row = (Array.isArray(data) ? data[0] : data) as unknown as DirectMessage;
   return row;
+}
+
+// Edita/exclui mensagem própria ainda não lida (o servidor recusa se já foi lida).
+export async function editDirectMessage(messageId: string, text: string): Promise<void> {
+  const { error } = await supabase.rpc("edit_direct_message" as never, {
+    _message_id: messageId,
+    _text: text,
+  } as never);
+  if (error) throw error;
+}
+
+export async function deleteDirectMessage(messageId: string): Promise<void> {
+  const { error } = await supabase.rpc("delete_direct_message" as never, {
+    _message_id: messageId,
+  } as never);
+  if (error) throw error;
 }
 
 // Marca como lidas as mensagens recebidas de `otherId`.

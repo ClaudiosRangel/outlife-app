@@ -1,7 +1,8 @@
-// Botão de socorro (SOS) exibido sobre o mapa do Explorar. Pede confirmação
-// antes de disparar, para evitar toque acidental.
+// Botão de socorro (SOS) exibido sobre o mapa. Pede confirmação antes de
+// disparar. Enquanto envia mostra "Enviando…"; ativo, pisca com ondas vermelhas
+// até o próprio usuário desativar.
 import { useState } from "react";
-import { Siren } from "lucide-react";
+import { Loader2, Siren } from "lucide-react";
 import { useSos } from "@/hooks/use-sos";
 import {
   AlertDialog,
@@ -20,18 +21,33 @@ export function SosButton() {
 
   return (
     <>
-      <button
-        type="button"
-        onClick={() => (active ? void cancel() : setOpen(true))}
-        disabled={pending}
-        aria-label={active ? "Desativar SOS" : "Pedir socorro (SOS)"}
-        className={`flex items-center gap-1.5 rounded-full px-3 py-2 text-xs font-bold text-white shadow-lg disabled:opacity-60 ${
-          active ? "bg-red-800 ring-2 ring-white" : "bg-red-600"
-        }`}
-      >
-        <Siren size={15} className={active ? "animate-pulse" : ""} />
-        {active ? "Desativar SOS" : "SOS"}
-      </button>
+      <span className="relative inline-flex">
+        {active && (
+          <>
+            <span
+              className="pointer-events-none absolute inset-0 rounded-full bg-red-500"
+              style={{ animation: "ov-sos-ring 1.4s ease-out infinite" }}
+            />
+            <span
+              className="pointer-events-none absolute inset-0 rounded-full bg-red-500"
+              style={{ animation: "ov-sos-ring 1.4s ease-out 0.7s infinite" }}
+            />
+          </>
+        )}
+        <button
+          type="button"
+          onClick={() => (active ? void cancel() : setOpen(true))}
+          disabled={pending}
+          aria-label={active ? "Desativar SOS" : "Pedir socorro (SOS)"}
+          className={`relative flex items-center gap-1.5 rounded-full px-4 py-2 text-sm font-bold text-white shadow-lg disabled:opacity-80 ${
+            active ? "bg-red-700 ring-2 ring-white" : "bg-red-600"
+          }`}
+          style={active ? { animation: "ov-sos-pulse 1.2s ease-in-out infinite" } : undefined}
+        >
+          {pending ? <Loader2 size={16} className="animate-spin" /> : <Siren size={16} />}
+          {pending ? "Enviando…" : active ? "SOS ATIVO · Desativar" : "SOS"}
+        </button>
+      </span>
 
       <AlertDialog open={open} onOpenChange={setOpen}>
         <AlertDialogContent>

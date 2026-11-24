@@ -45,24 +45,47 @@ const defaultIcon = L.icon({
   shadowSize: [41, 41],
 });
 
-function avatarDivIcon(url: string | null, name: string, highlighted = false): L.DivIcon {
+function escapeHtml(str: string): string {
+  return str.replace(/[&<>"']/g, (ch) => `&#${ch.charCodeAt(0)};`);
+}
+
+function avatarDivIcon(
+  url: string | null,
+  name: string,
+  highlighted = false,
+  opts: { sos?: boolean; label?: string } = {},
+): L.DivIcon {
   const src = url ? resolveAsset(url) : "";
+  const safeName = escapeHtml(name);
+  const sos = !!opts.sos;
   const inner = src
-    ? `<img src="${src}" alt="${name}" style="width:100%;height:100%;object-fit:cover;border-radius:9999px"/>`
-    : `<div style="width:100%;height:100%;display:grid;place-items:center;background:#16a34a;color:white;font-weight:600;border-radius:9999px;font-size:14px">${(name?.[0] ?? "?").toUpperCase()}</div>`;
-  // Marcador do amigo selecionado é destacado: maior, borda de acento e um
-  // anel/sombra mais forte (Requirement 4.2).
-  const size = highlighted ? 48 : 36;
-  const border = highlighted ? "3px solid #16a34a" : "3px solid white";
-  const shadow = highlighted
-    ? "0 0 0 3px rgba(22,163,74,.35),0 4px 12px rgba(0,0,0,.35)"
-    : "0 2px 8px rgba(0,0,0,.25)";
+    ? `<img src="${src}" alt="${safeName}" style="width:100%;height:100%;object-fit:cover;border-radius:9999px"/>`
+    : `<div style="width:100%;height:100%;display:grid;place-items:center;background:${sos ? "#dc2626" : "#16a34a"};color:white;font-weight:600;border-radius:9999px;font-size:14px">${escapeHtml((name?.[0] ?? "?").toUpperCase())}</div>`;
+  // Selecionado ou em SOS = maior. SOS: borda vermelha, anel pulsante e selo "SOS".
+  const size = sos ? 52 : highlighted ? 48 : 40;
+  const border = sos ? "3px solid #dc2626" : highlighted ? "3px solid #16a34a" : "3px solid white";
+  const shadow = sos
+    ? "0 0 0 4px rgba(220,38,38,.45),0 4px 14px rgba(220,38,38,.6)"
+    : highlighted
+      ? "0 0 0 3px rgba(22,163,74,.35),0 4px 12px rgba(0,0,0,.35)"
+      : "0 2px 8px rgba(0,0,0,.25)";
   const anchor = size / 2;
+  const labelBg = sos ? "#dc2626" : "rgba(255,255,255,.96)";
+  const labelColor = sos ? "#fff" : "#111827";
+  const label = `<div style="position:absolute;top:${size + 4}px;left:50%;transform:translateX(-50%);white-space:nowrap;background:${labelBg};color:${labelColor};font-size:12px;font-weight:600;line-height:1.2;padding:2px 8px;border-radius:9999px;box-shadow:0 1px 4px rgba(0,0,0,.3);text-align:center">${safeName}${opts.label ? `<div style="font-size:11px;font-weight:700">${escapeHtml(opts.label)}</div>` : ""}</div>`;
+  const ring = sos
+    ? `<div style="position:absolute;inset:-10px;border-radius:9999px;border:3px solid #dc2626;animation:ov-sos-ring 1.4s ease-out infinite"></div>`
+    : "";
+  const badge = sos
+    ? `<div style="position:absolute;top:-8px;right:-12px;background:#dc2626;color:#fff;font-size:10px;font-weight:800;padding:1px 5px;border-radius:9999px;border:2px solid #fff">SOS</div>`
+    : "";
   return L.divIcon({
-    className: highlighted
-      ? "outlife-user-marker outlife-user-marker--selected"
-      : "outlife-user-marker",
-    html: `<div style="width:${size}px;height:${size}px;border-radius:9999px;border:${border};box-shadow:${shadow};overflow:hidden;background:#fff">${inner}</div>`,
+    className: sos
+      ? "outlife-user-marker outlife-user-marker--sos"
+      : highlighted
+        ? "outlife-user-marker outlife-user-marker--selected"
+        : "outlife-user-marker",
+    html: `<div style="position:relative;width:${size}px;height:${size}px">${ring}<div style="width:${size}px;height:${size}px;border-radius:9999px;border:${border};box-shadow:${shadow};overflow:hidden;background:#fff${sos ? ";animation:ov-sos-pulse 1.2s ease-in-out infinite" : ""}">${inner}</div>${badge}${label}</div>`,
     iconSize: [size, size],
     iconAnchor: [anchor, anchor],
     popupAnchor: [0, -anchor],
@@ -289,28 +312,59 @@ export default function MapView({
               </Popup>
             </Marker>
           ))}
-          {shared.map((u) => {
+          {shownUsers.map((u) => {
             const isSelected = selectedFriendId != null && u.id === selectedFriendId;
+            const name = u.full_name ?? u.username ?? "Aventureiro";
+            const sos = u.sos_active === true;
+            const live = isRowLive(u, nowMs);
+            const typeLabel = u.activity_type
+              ? t(`liveFriends.activityType.${u.activity_type}`, {
+                  defaultValue: u.activity_type.charAt(0).toUpperCase() + u.activity_type.slice(1),
+                })
+              : null;
+            const recency = formatLiveRecency({
+              locationUpdatedAtMs: Date.parse(u.location_updated_at),
+              nowMs,
+            });
+            const status = sos
+              ? "PEDIU SOCORRO"
+              : live && typeLabel
+                ? `Fazendo agora: ${typeLabel}`
+                : u.is_online === false
+                  ? `Visto ${recency.label}`
+                  : "Online agora";
             return (
               <Marker
                 key={u.id}
                 position={[u.latitude, u.longitude]}
-                icon={avatarDivIcon(u.avatar_url, u.full_name ?? u.username ?? "?", isSelected)}
-                zIndexOffset={isSelected ? 1000 : 0}
+                icon={avatarDivIcon(u.avatar_url, name, isSelected, { sos, label: sos ? status : undefined })}
+                zIndexOffset={sos ? 2000 : isSelected ? 1000 : 0}
               >
-                <Popup>
-                  <div className="text-xs">
-                    <div className="font-semibold">
-                      {u.full_name ?? u.username ?? "Aventureiro"}
-                    </div>
-                    {u.username && <div className="text-muted-foreground">@{u.username}</div>}
-                    <Link
-                      to="/parceiro/$partnerId"
-                      params={{ partnerId: u.id }}
-                      className="mt-1 inline-flex items-center gap-1 font-semibold text-primary"
+                <Popup minWidth={220}>
+                  <div className="text-sm">
+                    <div className="text-base font-semibold">{name}</div>
+                    {u.username && <div className="text-xs text-muted-foreground">@{u.username}</div>}
+                    <div
+                      className={`mt-1 font-semibold ${sos ? "text-red-600" : live ? "text-green-600" : "text-muted-foreground"}`}
                     >
-                      <User size={11} /> {t("location.viewProfile")}
-                    </Link>
+                      {status}
+                    </div>
+                    <div className="mt-3 flex gap-2">
+                      <Link
+                        to="/chat/$userId"
+                        params={{ userId: u.id }}
+                        className="inline-flex flex-1 items-center justify-center gap-1 rounded-full bg-primary px-3 py-1.5 text-xs font-semibold !text-primary-foreground"
+                      >
+                        <MessageCircle size={13} /> Conversar
+                      </Link>
+                      <Link
+                        to="/u/$userId"
+                        params={{ userId: u.id }}
+                        className="inline-flex flex-1 items-center justify-center gap-1 rounded-full border border-border px-3 py-1.5 text-xs font-semibold text-primary"
+                      >
+                        <User size={13} /> Ver perfil
+                      </Link>
+                    </div>
                   </div>
                 </Popup>
               </Marker>
