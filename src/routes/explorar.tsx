@@ -547,7 +547,7 @@ function Explore() {
 
       <div className="pb-6">
         <LiveFriendsList
-          friends={liveFriends.filter((f) => f.is_live)}
+          friends={liveFriends.filter((f) => f.is_live || f.sos_active)}
           onSelectFriend={setSelectedFriendId}
         />
       </div>

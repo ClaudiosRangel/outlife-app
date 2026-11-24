@@ -67,7 +67,7 @@ export function LiveFriendsList({ friends, onSelectFriend }: LiveFriendsListProp
                 key={friend.id}
                 type="button"
                 onClick={() => onSelectFriend(friend.id)}
-                className="flex w-full items-center gap-3 rounded-2xl bg-card p-3 text-left shadow-card transition-colors hover:bg-accent"
+                className={`flex w-full items-center gap-3 rounded-2xl p-3 text-left shadow-card transition-colors ${friend.sos_active ? "border-2 border-red-500 bg-red-50 dark:bg-red-950/30" : "bg-card hover:bg-accent"}`}
               >
                 <Avatar className="h-12 w-12">
                   <AvatarImage src={resolveAsset(friend.avatar_url, avatarDefault)} alt={name} />
@@ -76,7 +76,11 @@ export function LiveFriendsList({ friends, onSelectFriend }: LiveFriendsListProp
 
                 <div className="min-w-0 flex-1">
                   <div className="truncate font-semibold">{name}</div>
-                  {label && <div className="text-sm text-muted-foreground">{label}</div>}
+                  {friend.sos_active ? (
+                    <div className="text-sm font-bold text-red-600">{t("sos.markerLabel", { defaultValue: "PEDIU SOCORRO" })}</div>
+                  ) : (
+                    label && <div className="text-sm text-muted-foreground">{label}</div>
+                  )}
                 </div>
 
                 <span

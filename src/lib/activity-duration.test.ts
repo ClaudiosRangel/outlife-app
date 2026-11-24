@@ -134,3 +134,20 @@ describe("movingTimeSeconds", () => {
     );
   });
 });
+
+import { movingTimeFromPoints } from "@/lib/activity-duration";
+describe("movingTimeFromPoints", () => {
+  it("ignora parada longa: anda 100s, fica parado 2h", () => {
+    const pts = [];
+    for (let i = 0; i <= 100; i++) pts.push({ lat: -22 + i * 0.00001, lng: -43, ts: i * 1000 });
+    // ponto final 2h depois, no mesmo lugar
+    pts.push({ lat: pts[100].lat, lng: -43, ts: 100_000 + 7_200_000 });
+    const v = movingTimeFromPoints(pts);
+    expect(v).toBeGreaterThan(90);
+    expect(v).toBeLessThanOrEqual(100);
+  });
+  it("vazio ou 1 ponto = 0", () => {
+    expect(movingTimeFromPoints([])).toBe(0);
+    expect(movingTimeFromPoints([{ lat: 0, lng: 0, ts: 0 }])).toBe(0);
+  });
+});

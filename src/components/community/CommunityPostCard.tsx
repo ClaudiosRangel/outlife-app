@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { SafeImage } from "@/components/SafeImage";
 import { MediaCarousel } from "@/components/community/MediaCarousel";
 import { LikeAvatars } from "@/components/community/LikeAvatars";
+import { ActivityRouteMap } from "@/components/community/ActivityRouteMap";
 import { buildCardMedia } from "@/lib/community-card";
 import { communityCategoryTranslationKey } from "@/lib/community-category-label";
 import { getActivityIcon } from "@/lib/activity-icons";
@@ -250,7 +251,7 @@ export function CommunityPostCard({
           mainAriaLabel={t("activity.detailTitle", "Ver atividade")}
         />
       ) : (
-        <SafeImage src={post.img} alt="" fallbackSrc={community1} />
+        isActivity && !post.realImg ? (<ActivityRouteMap activityId={post.activityId!} />) : (<SafeImage src={post.img} alt="" fallbackSrc={community1} />)
       )}
 
       <div className="p-4">

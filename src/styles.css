@@ -211,3 +211,8 @@
     100% { opacity: 0; transform: translate(-50%, -50%) rotate(var(--ov-angle)) translateY(-16px) scale(0.4); }
   }
 }
+
+@keyframes ov-sos-pulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.12); }
+}

@@ -4,6 +4,8 @@ import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/use-auth";
 import { fetchMyLegalStatus, fetchMyProfile, getCachedLegalAccepted, touchLastSeen } from "@/lib/api";
 import { WelcomeSplash } from "@/components/WelcomeSplash";
+import { usePresencePublisher } from "@/hooks/use-presence-publisher";
+import { SosBanner } from "@/components/SosBanner";
 import { LEGAL_DOC_VERSION } from "@/lib/legal-content";
 import { isPublicPath, resolveAuthRedirect } from "@/lib/auth-guard";
 
@@ -98,10 +100,14 @@ export function AuthGate({ children }: { children: ReactNode }) {
     return () => document.removeEventListener("visibilitychange", onVisible);
   }, [user]);
 
+  // Presença automática (30 s) enquanto o app está aberto e há compartilhamento ativo.
+  usePresencePublisher(user?.id, inApp);
+
   if (blocked) return <div className="min-h-screen bg-background" aria-busy="true" />;
   return (
     <>
       {children}
+      {inApp && <SosBanner />}
       {welcomeOpen && <WelcomeSplash fullName={fullName} onDone={() => setWelcomeOpen(false)} />}
     </>
   );

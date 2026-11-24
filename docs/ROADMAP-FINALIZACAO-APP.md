@@ -7,6 +7,14 @@
 
 **Última atualização:** 18/10/2026 (🐛 corrigido registro incoerente de atividade + correção RETROATIVA de 2 atividades no Supabase + build iOS AUTOMÁTICO a cada push na main)
 
+> **🆘 TEMPO EM MOVIMENTO + MAPA NO CARD + PRESENÇA 30s + SOS (24/11/2026, APK 17:28, 10,78 MB):**
+> 1. **Tempo em movimento**: o piso 'intervalo entre 1º e último ponto' contava paradas (2,6 km em 2:21:19). Agora `movingTimeFromPoints` soma só trechos >= 0,5 m/s. Vale para atividades novas.
+> 2. **Card sem foto**: mostra o percurso desenhado da rota (`ActivityRouteMap`), não a foto de banco.
+> 3. **Presença automática**: `use-presence-publisher` (no AuthGate) publica a posição a cada 30 s e ao voltar ao app. Removido 'Atualizar agora' (o refresh só rodava na tela de Perfil). View `public_user_locations_live` ganhou `is_online` (< 3 min), `sos_active`, `sos_since`.
+> 4. **Mapa do Explorar**: 30rem, nome sem abreviar, status ('Fazendo agora: X'/'Online agora'), botões Conversar e Ver perfil; só mostra online, em atividade ou em SOS.
+> 5. **SOS**: botão no mapa com confirmação → RPC `set_sos` (força 'amigos') + `notify_friends_sos` (notificação 'sos' + push). Marcador vermelho pulsante, faixa vermelha em todas as telas; só o dono desliga. Migration `20261122100000_presence-sos.sql` aplicada 2× + reload (item 57).
+> **Limite:** presença só com app aberto (em 2º plano só durante atividade gravada). **FALTA:** push na main e teste no aparelho com dois amigos.
+
 > **👤 AVATAR PADRÃO + OCULTAR USUÁRIO + BOAS-VINDAS (16/11/2026, local, NÃO commitado):**
 > 1. **Avatar padrão estilo Instagram** (`src/assets/avatar-default.svg`, silhueta branca em fundo cinza)
 >    substitui a foto `avatar-rafael.jpg` em todos os fallbacks (17 arquivos) e nos pontos que

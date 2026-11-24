@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
@@ -6,8 +6,6 @@ import {
   updateLocationSharingMode,
   type LocationSharingMode,
 } from "@/lib/api";
-
-const REFRESH_MS = 3 * 60 * 1000; // 3 minutos
 
 function getCurrentPosition(): Promise<GeolocationPosition> {
   return new Promise((resolve, reject) => {
@@ -26,7 +24,6 @@ function getCurrentPosition(): Promise<GeolocationPosition> {
 export function useLocationSharing(currentMode: LocationSharingMode | undefined) {
   const queryClient = useQueryClient();
   const [permissionDenied, setPermissionDenied] = useState(false);
-  const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const pushMutation = useMutation({
     mutationFn: (mode: Exclude<LocationSharingMode, "none">) =>
@@ -75,29 +72,8 @@ export function useLocationSharing(currentMode: LocationSharingMode | undefined)
     [modeMutation, pushMutation],
   );
 
-  const refreshNow = useCallback(() => {
-    if (!currentMode || currentMode === "none") return;
-    pushMutation.mutate(currentMode);
-  }, [currentMode, pushMutation]);
-
-  // Atualização periódica
-  useEffect(() => {
-    if (intervalRef.current) {
-      clearInterval(intervalRef.current);
-      intervalRef.current = null;
-    }
-    if (!currentMode || currentMode === "none") return;
-    intervalRef.current = setInterval(() => {
-      pushMutation.mutate(currentMode);
-    }, REFRESH_MS);
-    return () => {
-      if (intervalRef.current) clearInterval(intervalRef.current);
-    };
-  }, [currentMode, pushMutation]);
-
   return {
     setMode,
-    refreshNow,
     permissionDenied,
     isPending: pushMutation.isPending || modeMutation.isPending,
   };

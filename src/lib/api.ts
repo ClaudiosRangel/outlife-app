@@ -1817,6 +1817,9 @@ export async function fetchSharedUserLocations(): Promise<SharedLocation[]> {
 export type LiveActivityFriend = SharedLocation & {
   activity_type: ActivityType | null;
   is_live: boolean;
+  is_online?: boolean;
+  sos_active?: boolean;
+  sos_since?: string | null;
 };
 
 // SELECT na VIEW public_user_locations_live (migração 20260821090000), que é um
@@ -1829,7 +1832,7 @@ export async function fetchLiveActivityFriends(): Promise<LiveActivityFriend[]> 
   const { data, error } = await supabase
     .from("public_user_locations_live" as never)
     .select(
-      "id, full_name, username, avatar_url, latitude, longitude, location_updated_at, location_sharing_mode, activity_type, is_live",
+      "id, full_name, username, avatar_url, latitude, longitude, location_updated_at, location_sharing_mode, activity_type, is_live, is_online, sos_active, sos_since",
     );
   if (error) throw error;
   return ((data ?? []) as unknown as LiveActivityFriend[])
@@ -1837,6 +1840,25 @@ export async function fetchLiveActivityFriends(): Promise<LiveActivityFriend[]> 
     .map((r) => ({ ...r, latitude: Number(r.latitude), longitude: Number(r.longitude) }));
 }
 
+// ============ SOS (socorro) ============
+// Liga/desliga o pedido de socorro. Ligado: força a visibilidade para pelo menos
+// "amigos", grava a posição atual e mantém o ponto vermelho no mapa dos amigos
+// até o PRÓPRIO usuário desligar. A notificação aos amigos é enviada à parte,
+// só no disparo (notifyFriendsSos), para não repetir a cada atualização.
+export async function setSos(active: boolean, pos?: { lat: number; lng: number }): Promise<void> {
+  const { error } = await supabase.rpc("set_sos" as never, {
+    _active: active,
+    _lat: pos?.lat ?? null,
+    _lng: pos?.lng ?? null,
+  } as never);
+  if (error) throw error;
+}
+
+export async function notifyFriendsSos(): Promise<number> {
+  const { data, error } = await supabase.rpc("notify_friends_sos" as never);
+  if (error) throw error;
+  return Number(data ?? 0);
+}
 // ============ Amizades ============
 export type FriendRow = {
   id: string;

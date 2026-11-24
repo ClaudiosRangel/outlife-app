@@ -21,7 +21,7 @@ import {
   pushElevationSample,
   type ElevationGainState,
 } from "@/lib/elevation-gain";
-import { elapsedTotalSeconds, movingTimeSeconds } from "@/lib/activity-duration";
+import { elapsedTotalSeconds, movingTimeFromPoints, movingTimeSeconds } from "@/lib/activity-duration";
 import {
   loadActive,
   saveActive,
@@ -599,7 +599,12 @@ export function useActivityTracker() {
     // maior entre o timer e o span dos pontos, limitado pelo Tempo Total —
     // defesa final contra Moving_Time inflado (dados restaurados de versão
     // anterior que somava relógio), que gerava velocidade/ritmo incoerentes.
-    const durationFinal = movingTimeSeconds(durationRef.current, pointsRef.current, elapsedFinal);
+    // Com pontos suficientes, o tempo em movimento vem dos próprios pontos (paradas não contam,
+    // mesmo com o app aberto); o timer só é usado quando não há trajeto.
+    const durationFinal =
+      pointsRef.current.length >= 2
+        ? Math.min(movingTimeFromPoints(pointsRef.current), elapsedFinal)
+        : movingTimeSeconds(durationRef.current, pointsRef.current, elapsedFinal);
     return {
       route,
       distance: distanceRef.current,

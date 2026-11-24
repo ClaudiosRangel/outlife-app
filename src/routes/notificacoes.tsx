@@ -2,7 +2,7 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { ArrowLeft, Bell, MessageCircle, Store } from "lucide-react";
+import { ArrowLeft, Bell, MessageCircle, Siren, Store } from "lucide-react";
 import { StatusBar } from "@/components/StatusBar";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/hooks/use-auth";
@@ -303,6 +303,29 @@ function NotificationsScreen() {
       );
     }
 
+    // SOS de um amigo: destaque vermelho, abre o mapa do Explorar.
+    if (n.type === "sos") {
+      const payload = n.payload as { userId?: string; name?: string };
+      return (
+        <Link key={n.id} to="/explorar" className="flex items-center gap-3 rounded-2xl border-2 border-red-500 bg-red-50 p-3 shadow-card dark:bg-red-950/30">
+          <div className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-red-600 text-white">
+            <Siren size={18} />
+          </div>
+          <div className="min-w-0 flex-1">
+            <div className="text-sm font-semibold text-red-700 dark:text-red-300">
+              {payload.name || t("profile.title")} {t("notifications.sosText", "pediu socorro (SOS)")}
+            </div>
+            <div className="text-xs text-muted-foreground">
+              {t("notifications.sosHint", "Toque para ver a posição dele no mapa.")}
+            </div>
+            <div className="mt-0.5 text-[11px] text-muted-foreground">
+              {new Date(n.created_at).toLocaleString("pt-BR")}
+            </div>
+          </div>
+          {!n.is_read && <span className="h-2 w-2 shrink-0 rounded-full bg-red-600" />}
+        </Link>
+      );
+    }
     // Mensagem privada recebida (chat). Leva direto à conversa com o remetente.
     if (n.type === "direct_message") {
       const payload = n.payload as { sender_id?: string; sender_name?: string; preview?: string };

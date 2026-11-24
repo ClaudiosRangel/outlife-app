@@ -1,3 +1,4 @@
+import { haversineMeters } from "@/lib/haversine";
 // Cálculo puro de duração real de uma atividade a partir dos timestamps dos
 // pontos GPS. Extraído do tracker para ser testável sem puxar Capacitor.
 //
@@ -80,4 +81,34 @@ export function movingTimeSeconds(
   const floor = elapsedFromPoints(points);
   const moving = Math.max(safeTimer, floor);
   return Math.min(moving, safeElapsed);
+}
+
+/** Velocidade mínima (m/s) para um trecho entre dois pontos contar como movimento. */
+export const MOVING_MIN_SPEED_MPS = 0.5;
+/** Trechos com intervalo maior que isto (s) nunca contam como movimento (perda de sinal/pausa). */
+export const MOVING_MAX_GAP_S = 300;
+
+/**
+ * Moving_Time (segundos) calculado a partir dos pontos aceitos, no estilo Strava:
+ * soma só os intervalos entre pontos consecutivos em que a velocidade implícita
+ * é >= MOVING_MIN_SPEED_MPS. Paradas (descanso, parada na trilha, celular
+ * esquecido ligado) não entram, mesmo com o app aberto e o GPS enviando pontos.
+ * Substitui o piso "span entre 1º e último ponto", que contava as paradas como
+ * movimento (ex.: 2,6 km em 2:21:19).
+ */
+export function movingTimeFromPoints(
+  points: { lat: number; lng: number; ts: number }[],
+): number {
+  if (!points || points.length < 2) return 0;
+  let total = 0;
+  for (let i = 1; i < points.length; i++) {
+    const a = points[i - 1];
+    const b = points[i];
+    const dt = (b.ts - a.ts) / 1000;
+    if (!Number.isFinite(dt) || dt <= 0 || dt > MOVING_MAX_GAP_S) continue;
+    const d = haversineMeters(a, b);
+    if (!Number.isFinite(d)) continue;
+    if (d / dt >= MOVING_MIN_SPEED_MPS) total += dt;
+  }
+  return Math.round(total);
 }

@@ -14,10 +14,12 @@ import {
 } from "@/lib/api";
 import type { SharedLocation, LiveActivityFriend } from "@/lib/api";
 import { deriveIsLive } from "@/lib/live-activity";
-import { Locate, User, Layers } from "lucide-react";
+import { Locate, User, Layers, MessageCircle } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useAuth } from "@/hooks/use-auth";
 import { getMapboxToken, MAP_LAYERS, type MapLayerKey } from "@/lib/map-config";
+import { SosButton } from "@/components/SosButton";
+import { formatLiveRecency } from "@/lib/live-activity";
 
 const BRAZIL_CENTER: [number, number] = [-15.7801, -47.9292];
 const BRAZIL_ZOOM = 4;
@@ -31,7 +33,7 @@ const ZOOM_RUA = 16;
 // MapView deve funcionar com ambos (retrocompatibilidade). Este alias descreve
 // esse tipo de linha "possivelmente ao vivo".
 type MaybeLiveLocation = SharedLocation &
-  Partial<Pick<LiveActivityFriend, "activity_type" | "is_live">>;
+  Partial<Pick<LiveActivityFriend, "activity_type" | "is_live" | "is_online" | "sos_active" | "sos_since">>;
 
 const defaultIcon = L.icon({
   iconUrl: markerIcon,
@@ -201,6 +203,12 @@ export default function MapView({
     }
   };
 
+  // Mostra só quem está com o app ligado agora (posição < 3 min), em atividade ou em SOS.
+  const nowMs = Date.now();
+  const shownUsers = shared
+    .filter((u) => u.sos_active === true || u.is_online !== false || isRowLive(u, nowMs))
+    .sort((x, y) => Number(x.sos_active === true) - Number(y.sos_active === true));
+
   const markers = destinations.filter((d) => d.latitude != null && d.longitude != null);
 
   return (
@@ -209,7 +217,10 @@ export default function MapView({
           chegam a 1000) dentro deste elemento, evitando que "escapem" e
           apareçam por cima de outros conteúdos da página (mesmo bug
           corrigido em ActivityMap.tsx). */}
-      <div className="relative isolate mx-5 mb-2 h-72 overflow-hidden rounded-3xl shadow-card bg-gradient-sky">
+      <div className="relative isolate mx-5 mb-2 h-[30rem] overflow-hidden rounded-3xl shadow-card bg-gradient-sky">
+        <div className="absolute left-2 top-2 z-[1000]">
+          <SosButton />
+        </div>
         {/* Seletor de camada (outdoors/satélite/ruas) — só com tiles Mapbox. */}
         {getMapboxToken() && (
           <div className="absolute right-2 top-2 z-[1000] flex gap-1 rounded-full bg-white/90 p-1 shadow-md backdrop-blur">

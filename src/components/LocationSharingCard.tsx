@@ -1,4 +1,4 @@
-import { MapPin, RefreshCw } from "lucide-react";
+import { MapPin } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Label } from "@/components/ui/label";
@@ -22,7 +22,7 @@ function timeAgo(iso: string, lang: string): string {
 export function LocationSharingCard({ currentMode, lastUpdate }: Props) {
   const { t, i18n } = useTranslation();
   const mode: LocationSharingMode = currentMode ?? "none";
-  const { setMode, refreshNow, isPending, permissionDenied } = useLocationSharing(mode);
+  const { setMode, isPending, permissionDenied } = useLocationSharing(mode);
 
   return (
     <section className="px-5 mt-6">
@@ -67,14 +67,6 @@ export function LocationSharingCard({ currentMode, lastUpdate }: Props) {
                 ? `${t("location.lastUpdate")}: ${timeAgo(lastUpdate, i18n.language)}`
                 : t("location.lastUpdate") + ": —"}
             </span>
-            <button
-              onClick={refreshNow}
-              disabled={isPending}
-              className="inline-flex items-center gap-1 rounded-full bg-secondary px-3 py-1 text-[11px] font-medium text-secondary-foreground disabled:opacity-50"
-            >
-              <RefreshCw size={11} className={isPending ? "animate-spin" : ""} />
-              {t("location.updateNow")}
-            </button>
           </div>
         )}
 
