@@ -1767,6 +1767,8 @@ export async function updateMyLocation(input: {
   latitude: number;
   longitude: number;
   mode: LocationSharingMode;
+  /** true SÓ na tela de gravação rastreando: marca que a pessoa está em atividade agora. */
+  live?: boolean;
 }) {
   validateCoord(input.latitude, input.longitude);
   const { data: userData } = await supabase.auth.getUser();
@@ -1778,6 +1780,7 @@ export async function updateMyLocation(input: {
       longitude: input.longitude,
       location_sharing_mode: input.mode,
       location_updated_at: new Date().toISOString(),
+      ...(input.live ? { live_heartbeat_at: new Date().toISOString() } : {}),
     } as never)
     .eq("id", userData.user.id);
   if (error) throw error;

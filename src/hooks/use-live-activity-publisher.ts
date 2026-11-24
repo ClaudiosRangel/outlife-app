@@ -116,6 +116,7 @@ export function useLiveActivityPublisher(
         latitude: pos.lat,
         longitude: pos.lng,
         mode: sharingMode,
+        live: true,
       })
         .then(() => {
           // Publicação bem-sucedida: atualiza o marcador de recência

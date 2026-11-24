@@ -331,8 +331,8 @@ export default function MapView({
               : live && typeLabel
                 ? `Fazendo agora: ${typeLabel}`
                 : u.is_online === false
-                  ? `Visto ${recency.label}`
-                  : "Online agora";
+                  ? `Não está em atividade · visto ${recency.label}`
+                  : "Não está em atividade no momento";
             return (
               <Marker
                 key={u.id}

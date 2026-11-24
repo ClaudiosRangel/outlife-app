@@ -1292,3 +1292,5 @@ alter table public.profile_contacts
 -- 57) 20261122100000_presence-sos.sql (presença + SOS) - aplicada em produção 22/11/2026
 
 -- 58) 20261124100000_fix-sos-enum-chat-edit.sql (corrige set_sos enum + editar/excluir mensagem nao lida) - aplicada 24/11/2026
+
+-- 59) 20261124120000_live-heartbeat.sql (em atividade so com heartbeat da gravacao) - aplicada 24/11/2026

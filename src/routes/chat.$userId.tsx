@@ -166,24 +166,36 @@ function ChatPage() {
           messages.map((m) => {
             const mine = m.sender_id === user?.id;
             const editable = mine && !m.read_at;
-            const selected = selectedId === m.id;
             const editing = editingId === m.id;
             return (
-              <div key={m.id} className={`flex flex-col ${mine ? "items-end" : "items-start"}`}>
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    if (!mine) return;
-                    if (!editable) {
-                      toast.info("Mensagem já lida: não dá mais para alterar ou excluir.");
-                      return;
-                    }
-                    setSelectedId(selected ? null : m.id);
-                  }}
+              <div key={m.id} className={`flex items-center gap-1 ${mine ? "justify-end" : "justify-start"}`}>
+                {editable && !editing && (
+                  <div className="flex shrink-0 items-center gap-0.5" onClick={(e) => e.stopPropagation()}>
+                    <button
+                      type="button"
+                      aria-label="Editar mensagem"
+                      onClick={() => startEdit(m.id, m.text)}
+                      className="grid h-8 w-8 place-items-center rounded-full text-muted-foreground hover:bg-secondary hover:text-foreground"
+                    >
+                      <Pencil size={15} />
+                    </button>
+                    <button
+                      type="button"
+                      aria-label="Excluir mensagem"
+                      disabled={deleteMut.isPending}
+                      onClick={() => {
+                        if (window.confirm("Excluir esta mensagem?")) deleteMut.mutate(m.id);
+                      }}
+                      className="grid h-8 w-8 place-items-center rounded-full text-muted-foreground hover:bg-red-50 hover:text-red-600 disabled:opacity-50"
+                    >
+                      <Trash2 size={15} />
+                    </button>
+                  </div>
+                )}
+                <div
                   className={`max-w-[75%] rounded-2xl px-3 py-2 text-left text-sm ${
                     mine ? "bg-primary text-primary-foreground" : "bg-card shadow-card"
-                  } ${selected || editing ? "ring-2 ring-offset-2 ring-primary" : ""}`}
+                  } ${editing ? "ring-2 ring-offset-2 ring-primary" : ""}`}
                 >
                   <span className="whitespace-pre-wrap break-words">{m.text}</span>
                   {mine && (
@@ -193,28 +205,7 @@ function ChatPage() {
                       <span>{m.read_at ? "lida" : "enviada"}</span>
                     </span>
                   )}
-                </button>
-                {selected && (
-                  <div className="mt-1 flex gap-2" onClick={(e) => e.stopPropagation()}>
-                    <button
-                      type="button"
-                      onClick={() => startEdit(m.id, m.text)}
-                      className="inline-flex items-center gap-1 rounded-full border border-border bg-card px-3 py-1 text-xs font-semibold"
-                    >
-                      <Pencil size={12} /> Editar
-                    </button>
-                    <button
-                      type="button"
-                      disabled={deleteMut.isPending}
-                      onClick={() => {
-                        if (window.confirm("Excluir esta mensagem?")) deleteMut.mutate(m.id);
-                      }}
-                      className="inline-flex items-center gap-1 rounded-full border border-red-300 bg-card px-3 py-1 text-xs font-semibold text-red-600 disabled:opacity-60"
-                    >
-                      <Trash2 size={12} /> Excluir
-                    </button>
-                  </div>
-                )}
+                </div>
               </div>
             );
           })
