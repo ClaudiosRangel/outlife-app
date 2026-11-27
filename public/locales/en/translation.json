@@ -529,7 +529,7 @@
     "trackActive": "Activity in progress",
     "logoutBlocked": {
       "title": "Activity in progress",
-      "description": "You have an activity being tracked. Finish or discard it before signing out.",
+      "description": "You have an activity being recorded. To sign out, finish the activity first. Recording continues with the phone locked or offline.",
       "finish": "Finish activity",
       "discard": "Discard activity",
       "cancel": "Cancel"

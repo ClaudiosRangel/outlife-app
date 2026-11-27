@@ -375,7 +375,7 @@ export async function fetchMyProfile() {
   // AuthGate mandava o usuário para "completar cadastro" no meio da atividade).
   const { data: sessionData } = await supabase.auth.getSession();
   const userId = sessionData.session?.user.id;
-  if (!userId) return null;
+  if (!userId) throw new Error("Sessão indisponível (sem internet?)");
   const { data, error } = await supabase
     .from("profiles")
     .select("*")
@@ -550,7 +550,10 @@ export async function fetchServicesByPartner(partnerId: string) {
 }
 
 export async function createService(input: {
-  destination_id: string;
+  /** Destino da lista; ou null quando o parceiro digita um destino que não está cadastrado. */
+  destination_id: string | null;
+  /** Destino digitado livremente (usado quando destination_id é null). */
+  destination_name?: string | null;
   title: string;
   description?: string;
   price?: number;

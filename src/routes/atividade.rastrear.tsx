@@ -43,7 +43,7 @@ import { Label } from "@/components/ui/label";
 import { enqueueActivity } from "@/lib/activity-storage";
 import { useActivitySync } from "@/hooks/use-activity-sync";
 import { ReviewPromptDialog } from "@/components/ReviewPromptDialog";
-import { computeActivityMetrics, usesPace } from "@/lib/activity-metrics";
+import { computeActivityMetrics, paceUnitFor } from "@/lib/activity-metrics";
 import { mpsToKmh } from "@/lib/instant-speed";
 import { generateActivityMapSnapshot } from "@/lib/activity-map-snapshot";
 import { getActivityIcon } from "@/lib/activity-icons";
@@ -127,7 +127,7 @@ function TrackActivityPage() {
   // publica quando status === 'tracking' e o modo != 'none' (respeitando o
   // consentimento configurado pelo usuário).
   useLiveActivityPublisher({
-    status: tracker.status,
+    status: tracker.autoPaused ? "tracking" : tracker.status,
     currentPos: tracker.currentPos,
     sharingMode,
     permissionDenied: tracker.permissionDenied,
@@ -248,8 +248,21 @@ function TrackActivityPage() {
   // navegar para outro menu e voltar.
 
   const startMut = useMutation({
-    mutationFn: () => startActivity(undefined, activityType ?? undefined),
+    // Sem internet (ou servidor fora) a atividade começa só no aparelho
+    // (id nulo) e vai para a fila de sincronização ao finalizar.
+    mutationFn: async (): Promise<{ id: string | null }> => {
+      if (typeof navigator !== "undefined" && navigator.onLine === false) return { id: null };
+      try {
+        return await Promise.race([
+          startActivity(undefined, activityType ?? undefined),
+          new Promise<never>((_, reject) => setTimeout(() => reject(new Error("timeout")), 8000)),
+        ]);
+      } catch {
+        return { id: null };
+      }
+    },
     onSuccess: async (a) => {
+      if (!a.id) toast.info(t("activity.toasts.offlineStart", "Sem internet: a atividade será gravada no aparelho e enviada quando a conexão voltar."));
       tracker.setActivityId(a.id);
       tracker.setActivityType(activityType);
       // Bug corrigido: `tracker.start()` é assíncrona (checa permissão de
@@ -270,11 +283,11 @@ function TrackActivityPage() {
         } else {
           // Bloqueado por permissão negada: `tracker.permissionDenied` já
           // expõe o aviso específico na tela — não é um erro inesperado.
-          await discardActivity(a.id).catch(() => {});
+          if (a.id) await discardActivity(a.id).catch(() => {});
           tracker.setActivityId(null);
         }
       } catch (err) {
-        await discardActivity(a.id).catch(() => {});
+        if (a.id) await discardActivity(a.id).catch(() => {});
         tracker.setActivityId(null);
         toast.error(err instanceof Error ? err.message : t("activity.toasts.trackingStartError"));
       }
@@ -330,10 +343,9 @@ function TrackActivityPage() {
 
   const finishMut = useMutation({
     mutationFn: async (opts: { skipExtras?: boolean } = {}) => {
-      if (!activityId) throw new Error("No activity");
       const result = tracker.finalize();
       if (!result.route) {
-        await discardActivity(activityId).catch(() => {});
+        if (activityId) await discardActivity(activityId).catch(() => {});
         throw new Error(t("activity.toasts.tooShort"));
       }
       // Blob do snapshot gerado dentro do try abaixo. Declarado no escopo
@@ -342,6 +354,8 @@ function TrackActivityPage() {
       // quando a geração falha ou não produz imagem (Requirement 2.5).
       let snapshotBlob: Blob | null = null;
       try {
+        // Começou sem internet: não há registro no servidor ainda; vai para a fila.
+        if (!activityId) throw new Error("offline-start");
         const skipExtras = opts?.skipExtras ?? false;
         const image_url = !skipExtras && imageFile ? await uploadActivityImage(imageFile) : undefined;
         // Req 5.2: sobe o vídeo (se houver) antes de finalizar; a URL entra no
@@ -417,9 +431,9 @@ function TrackActivityPage() {
           map_snapshot_blob: snapshotBlob,
         });
         throw new Error(
-          err instanceof Error
+          err instanceof Error && err.message !== "offline-start"
             ? `${err.message} — atividade salva offline e será sincronizada.`
-            : "Atividade salva offline e será sincronizada.",
+            : "Atividade salva no aparelho. Será enviada quando houver internet.",
         );
       }
     },
@@ -597,12 +611,12 @@ function TrackActivityPage() {
             </div>
             <div>
               <div className="text-[11px] uppercase tracking-widest text-muted-foreground">
-                {usesPace(activityType)
+                {paceUnitFor(activityType)
                   ? t("activity.metrics.pace")
                   : t("activity.metrics.averageSpeed", { defaultValue: "Velocidade média" })}
               </div>
               <div className="mt-1 font-display text-4xl font-bold tabular-nums leading-none">
-                {usesPace(activityType)
+                {paceUnitFor(activityType)
                   ? liveMetrics.averagePaceLabel ?? "—"
                   : liveMetrics.averageSpeedKmh
                     ? `${liveMetrics.averageSpeedKmh} km/h`

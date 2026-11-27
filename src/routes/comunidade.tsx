@@ -575,7 +575,7 @@ function Community() {
           { label: t("activity.metrics.duration"), value: fmtDur(activity?.duration_seconds ?? 0) },
         ];
         if (mf.primary) metrics.push({ label: mf.primary.label, value: mf.primary.value });
-        if (mf.secondary && metricForm === "speed_elevation") {
+        if (mf.secondary) {
           metrics.push({ label: mf.secondary.label, value: mf.secondary.value });
         }
         const bg = backgroundImg ?? activity?.map_snapshot_url ?? null;

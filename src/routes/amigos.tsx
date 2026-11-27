@@ -133,7 +133,11 @@ function FriendsScreen() {
   const suggestionReasonLabel = (reason: FriendSuggestion["reason"]): string =>
     reason === "friend_of_friend"
       ? t("friends.reasonFriendOfFriend")
-      : t("friends.reasonCommonActivity");
+      : reason === "partner"
+        ? t("friends.reasonPartner", "Parceiro OutVitar")
+        : reason === "active_user"
+          ? t("friends.reasonActiveUser", "Ativo no OutVitar")
+          : t("friends.reasonCommonActivity");
 
   const handleAddSuggestion = (s: FriendSuggestion) => {
     if (!user || s.id === user.id) return;

@@ -60,6 +60,9 @@ import { Alert, AlertTitle, AlertDescription } from "@/components/ui/alert";
 import { Progress } from "@/components/ui/progress";
 import { Sparkles } from "lucide-react";
 
+/** Valor do item "Outro destino" no seletor de destino do serviço. */
+const OTHER_DESTINATION = "__outro__";
+
 export const Route = createFileRoute("/parceiro/painel")({
   component: PartnerPanel,
   head: () => ({
@@ -229,6 +232,8 @@ function PartnerPanel() {
   // ============ Meus serviços ============
   const [serviceSheetOpen, setServiceSheetOpen] = useState(false);
   const [serviceDestinationId, setServiceDestinationId] = useState("");
+  // Destino digitado livremente (quando não está na lista).
+  const [serviceDestinationName, setServiceDestinationName] = useState("");
   const [serviceTitle, setServiceTitle] = useState("");
   const [serviceDescription, setServiceDescription] = useState("");
   const [servicePrice, setServicePrice] = useState("");
@@ -236,6 +241,7 @@ function PartnerPanel() {
   const [serviceToDelete, setServiceToDelete] = useState<string | null>(null);
 
   const resetServiceForm = () => {
+    setServiceDestinationName("");
     setServiceDestinationId("");
     setServiceTitle("");
     setServiceDescription("");
@@ -245,7 +251,11 @@ function PartnerPanel() {
 
   const validateServiceForm = () => {
     const errors: Record<string, string> = {};
-    if (!serviceDestinationId) errors.destination = t("panel.services.errorDestination");
+    if (!serviceDestinationId || (serviceDestinationId === OTHER_DESTINATION && !serviceDestinationName.trim())) {
+      errors.destination = serviceDestinationId === OTHER_DESTINATION
+        ? t("panel.services.errorDestinationName", "Digite o nome do destino.")
+        : t("panel.services.errorDestination");
+    }
     if (!serviceTitle.trim()) errors.title = t("panel.services.errorTitle");
     if (!serviceDescription.trim()) errors.description = t("panel.services.errorDescription");
     const priceValue = Number(servicePrice.replace(",", "."));
@@ -260,7 +270,8 @@ function PartnerPanel() {
     mutationFn: async () => {
       const priceValue = Number(servicePrice.replace(",", "."));
       return createService({
-        destination_id: serviceDestinationId,
+        destination_id: serviceDestinationId === OTHER_DESTINATION ? null : serviceDestinationId,
+        destination_name: serviceDestinationId === OTHER_DESTINATION ? serviceDestinationName.trim() : null,
         title: serviceTitle.trim(),
         description: serviceDescription.trim(),
         price: priceValue,
@@ -629,7 +640,7 @@ function PartnerPanel() {
                 <div className="min-w-0">
                   <p className="truncate text-sm font-semibold">{s.title}</p>
                   <p className="truncate text-[11px] text-muted-foreground">
-                    {s.destination?.name ?? t("panel.services.noDestination")}
+                    {s.destination?.name ?? (s as { destination_name?: string | null }).destination_name ?? t("panel.services.noDestination")}
                     {s.price != null ? ` · R$ ${Number(s.price).toFixed(2)}` : ""}
                   </p>
                 </div>
@@ -710,8 +721,21 @@ function PartnerPanel() {
                       {d.name}
                     </SelectItem>
                   ))}
+                  <SelectItem value={OTHER_DESTINATION}>
+                    {t("panel.services.otherDestination", "Outro destino (digitar)")}
+                  </SelectItem>
                 </SelectContent>
               </Select>
+              {serviceDestinationId === OTHER_DESTINATION && (
+                <Input
+                  autoFocus
+                  value={serviceDestinationName}
+                  onChange={(e) => setServiceDestinationName(e.target.value)}
+                  maxLength={120}
+                  placeholder={t("panel.services.destinationNamePlaceholder", "Ex.: Travessia Petrópolis x Teresópolis")}
+                  className={serviceErrors.destination ? "border-destructive" : ""}
+                />
+              )}
               {serviceErrors.destination && (
                 <p className="text-xs text-destructive">{serviceErrors.destination}</p>
               )}

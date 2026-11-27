@@ -100,7 +100,7 @@ function AtividadeConcluida() {
       { label: t("activity.metrics.duration"), value: fmtDuration(activity?.duration_seconds ?? null) },
     ];
     if (mf.primary) list.push({ label: mf.primary.label, value: mf.primary.value });
-    if (mf.secondary && metricForm === "speed_elevation") list.push({ label: mf.secondary.label, value: mf.secondary.value });
+    if (mf.secondary) list.push({ label: mf.secondary.label, value: mf.secondary.value });
     return list;
   }, [activity, metricForm, t]);
 

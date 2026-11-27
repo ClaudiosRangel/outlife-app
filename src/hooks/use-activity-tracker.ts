@@ -21,7 +21,7 @@ import {
   pushElevationSample,
   type ElevationGainState,
 } from "@/lib/elevation-gain";
-import { elapsedTotalSeconds, movingTimeFromPoints, movingTimeSeconds } from "@/lib/activity-duration";
+import { elapsedTotalSeconds, movingMinSpeedFor, movingTimeFromPoints, movingTimeSeconds } from "@/lib/activity-duration";
 import {
   loadActive,
   saveActive,
@@ -603,7 +603,7 @@ export function useActivityTracker() {
     // mesmo com o app aberto); o timer só é usado quando não há trajeto.
     const durationFinal =
       pointsRef.current.length >= 2
-        ? Math.min(movingTimeFromPoints(pointsRef.current), elapsedFinal)
+        ? Math.min(movingTimeFromPoints(pointsRef.current, movingMinSpeedFor(activityTypeRef.current)), elapsedFinal)
         : movingTimeSeconds(durationRef.current, pointsRef.current, elapsedFinal);
     return {
       route,

@@ -22,6 +22,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { PartnerList } from "@/components/PartnerList";
 import { useAuth } from "@/hooks/use-auth";
 import { useLiveActivityPublisher } from "@/hooks/use-live-activity-publisher";
+import { useDevicePosition } from "@/hooks/use-device-position";
 import { ExploreMap } from "@/components/explore/ExploreMap";
 import { ExplorePanorama } from "@/components/explore/ExplorePanorama";
 import { filterNearby, type NowMarker } from "@/lib/nearby";
@@ -210,14 +211,16 @@ function Explore() {
 
   // Centro do mapa/panorama: prioriza a REGIÃO BUSCADA (ex.: "Juiz de Fora");
   // senão a minha posição compartilhada.
+  const devicePos = useDevicePosition();
   const mapCenter = useMemo(() => {
     if (searchedRegion) return { lat: searchedRegion.lat, lng: searchedRegion.lng };
+    if (devicePos) return { lat: devicePos.lat, lng: devicePos.lng };
     const lat = myProfile?.latitude != null ? Number(myProfile.latitude) : null;
     const lng = myProfile?.longitude != null ? Number(myProfile.longitude) : null;
     return lat != null && lng != null && Number.isFinite(lat) && Number.isFinite(lng)
       ? { lat, lng }
       : null;
-  }, [searchedRegion, myProfile?.latitude, myProfile?.longitude]);
+  }, [searchedRegion, devicePos, myProfile?.latitude, myProfile?.longitude]);
 
   const regionName = searchedRegion?.name ?? myProfile?.location ?? null;
 

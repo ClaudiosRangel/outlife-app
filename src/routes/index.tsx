@@ -11,6 +11,7 @@ import { StatusBar } from "@/components/StatusBar";
 import { Stars } from "@/components/Stars";
 import { fetchAppContent, fetchDestinations, fetchMyProfile, fetchPartners, fetchUnreadNotificationCount, fetchCommunityCampaigns, resolveAsset, type Destination } from "@/lib/api";
 import CampaignCarousel from "@/components/CampaignCarousel";
+import { FriendSuggestionsCarousel } from "@/components/FriendSuggestionsCarousel";
 import { useAuth } from "@/hooks/use-auth";
 import { playNotificationSound } from "@/lib/notification-sound";
 import { supabase } from "@/integrations/supabase/client";
@@ -240,6 +241,9 @@ function Home() {
           </Link>
         </section>
       )}
+
+      {/* Sugestões de amizade (estilo Instagram) */}
+      <FriendSuggestionsCarousel />
 
       {/* Loja Virtual — carrossel de ofertas/publicações dos parceiros */}
       <HomeStoreSection />

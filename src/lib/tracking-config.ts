@@ -55,7 +55,7 @@ export const MISSING_ACCURACY_POLICY: "accept" | "reject" = "reject";
  * - `caminhada.minDistanceMeters` < 2 (Requirement 3.5)
  * - todo `maxAccuracyMeters` default < 20 e dentro de [ACCURACY_MIN, ACCURACY_MAX]
  */
-export const TRACKING_PROFILES: Record<ActivityType, TrackingProfile> = {
+export const TRACKING_PROFILES: Record<ActivityType, TrackingProfile> & Record<string, TrackingProfile> = {
   // caminhada: ~1,4 m/s em ritmo normal; teto de 4 m/s (~14 km/h) cobre uma
   // corrida leve. minDistance 1,5m: estritamente < 2m atual sem impedir passos.
   caminhada: { maxAccuracyMeters: 12, minDistanceMeters: 1.5, maxSpeedMps: 4 },
@@ -63,6 +63,22 @@ export const TRACKING_PROFILES: Record<ActivityType, TrackingProfile> = {
   pedalada: { maxAccuracyMeters: 15, minDistanceMeters: 5, maxSpeedMps: 25 },
   // trilha: caminhada em terreno irregular; teto de 6 m/s.
   trilha: { maxAccuracyMeters: 15, minDistanceMeters: 1.5, maxSpeedMps: 6 },
+  // corrida: amador até ~22 km/h, sprint ~36 km/h; teto 10 m/s.
+  corrida: { maxAccuracyMeters: 12, minDistanceMeters: 2, maxSpeedMps: 10 },
+  // natação: GPS na água é pior (acurácia até 20 m); nadador < 2 m/s.
+  natacao: { maxAccuracyMeters: 20, minDistanceMeters: 2, maxSpeedMps: 3 },
+  // remo/caiaque: até ~25 km/h.
+  remo: { maxAccuracyMeters: 15, minDistanceMeters: 3, maxSpeedMps: 7 },
+  // escalada: avanço lento e curto; aceita passos de 1 m.
+  escalada: { maxAccuracyMeters: 15, minDistanceMeters: 1, maxSpeedMps: 3 },
+  // voo livre (parapente/asa): até ~120 km/h com vento.
+  voo_livre: { maxAccuracyMeters: 20, minDistanceMeters: 5, maxSpeedMps: 35 },
+  // surf: remada lenta, onda até ~40 km/h.
+  surf: { maxAccuracyMeters: 15, minDistanceMeters: 2, maxSpeedMps: 12 },
+  // skate: até ~50 km/h em descida.
+  skate: { maxAccuracyMeters: 15, minDistanceMeters: 2, maxSpeedMps: 15 },
+  // wakeboard: puxado pela lancha, até ~60 km/h.
+  wakeboard: { maxAccuracyMeters: 15, minDistanceMeters: 3, maxSpeedMps: 18 },
   // outro: conservador porém permissivo; teto de 30 m/s.
   outro: { maxAccuracyMeters: 15, minDistanceMeters: 2, maxSpeedMps: 30 },
 };
@@ -79,7 +95,7 @@ export const DEFAULT_PROFILE: TrackingProfile = TRACKING_PROFILES.outro;
  * Função pura.
  */
 export function getProfile(type: ActivityType | null | undefined): TrackingProfile {
-  if (type != null && type in TRACKING_PROFILES) {
+  if (type != null && Object.prototype.hasOwnProperty.call(TRACKING_PROFILES, type)) {
     return TRACKING_PROFILES[type];
   }
   return DEFAULT_PROFILE;

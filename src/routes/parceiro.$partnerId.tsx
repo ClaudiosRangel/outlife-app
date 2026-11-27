@@ -293,8 +293,8 @@ function PartnerDetail() {
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0 flex-1">
                       <div className="text-sm font-semibold">{s.title}</div>
-                      {s.destination?.name && (
-                        <div className="text-[11px] text-muted-foreground">📍 {s.destination.name}</div>
+                      {(s.destination?.name || (s as { destination_name?: string | null }).destination_name) && (
+                        <div className="text-[11px] text-muted-foreground">📍 {s.destination?.name ?? (s as { destination_name?: string | null }).destination_name}</div>
                       )}
                       {s.description && (
                         <p className="mt-1 text-xs text-foreground/70 line-clamp-2">{s.description}</p>

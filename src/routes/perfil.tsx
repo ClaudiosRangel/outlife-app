@@ -68,7 +68,7 @@ import { LocationSharingCard } from "@/components/LocationSharingCard";
 import { useTranslation } from "react-i18next";
 import i18n from "@/lib/i18n";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { loadActive, clearActive } from "@/lib/activity-storage";
+import { loadActive } from "@/lib/activity-storage";
 import { ProfileView } from "@/routes/profile-view";
 
 export const Route = createFileRoute("/perfil")({
@@ -869,16 +869,6 @@ function Profile() {
               className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-forest py-3.5 text-sm font-semibold text-white active:scale-[0.98] transition-transform"
             >
               {t("profile.logoutBlocked.finish")}
-            </button>
-            <button
-              onClick={async () => {
-                setLogoutBlockedOpen(false);
-                await clearActive();
-                await performSignOut();
-              }}
-              className="flex w-full items-center justify-center gap-2 rounded-xl border border-destructive/40 bg-card py-3.5 text-sm font-semibold text-destructive active:scale-[0.98] transition-transform"
-            >
-              {t("profile.logoutBlocked.discard")}
             </button>
             <button
               onClick={() => setLogoutBlockedOpen(false)}

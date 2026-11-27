@@ -1294,3 +1294,5 @@ alter table public.profile_contacts
 -- 58) 20261124100000_fix-sos-enum-chat-edit.sql (corrige set_sos enum + editar/excluir mensagem nao lida) - aplicada 24/11/2026
 
 -- 59) 20261124120000_live-heartbeat.sql (em atividade so com heartbeat da gravacao) - aplicada 24/11/2026
+
+-- 60) 20261124140000_modalidades-servico-livre-sugestoes.sql (catalogo trilha/wakeboard, servico com destino livre, sugestoes ampliadas) - aplicada 24/11/2026

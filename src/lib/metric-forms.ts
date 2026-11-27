@@ -95,7 +95,10 @@ export function computeByMetricForm(form: MetricForm, input: MetricInput): Metri
       if (secPerKm === null) return { primary: null, secondary: null, speedKmh };
       return {
         primary: { label: "Ritmo", value: `${fmtMinSec(secPerKm)}/km` },
-        secondary: null,
+        secondary:
+          typeof elevationGain === "number" && Number.isFinite(elevationGain) && elevationGain >= 1
+            ? { label: "Ganho de elev.", value: elevationLabel(elevationGain) }
+            : null,
         speedKmh,
       };
     }

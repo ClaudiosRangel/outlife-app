@@ -8,7 +8,7 @@ import { fetchActivityById, fetchActivityTypes, uploadActivityImage, updateActiv
 import { StatusBar } from "@/components/StatusBar";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
-import { computeActivityMetrics, usesPace } from "@/lib/activity-metrics";
+import { computeActivityMetrics, paceUnitFor } from "@/lib/activity-metrics";
 import { computeByMetricForm, type MetricForm } from "@/lib/metric-forms";
 import { generateActivityBanner, type ActivityBannerMetric, type ActivityBannerVariant } from "@/lib/banner-generator";
 import { generateActivityStory, type StoryMetric } from "@/lib/story-generator";
@@ -183,7 +183,7 @@ function ActivityDetailPage() {
         },
       ];
       if (mf.primary) metrics.push({ label: mf.primary.label, value: mf.primary.value });
-      if (mf.secondary && metricForm === "speed_elevation") {
+      if (mf.secondary) {
         metrics.push({ label: mf.secondary.label, value: mf.secondary.value });
       }
 
@@ -238,7 +238,7 @@ function ActivityDetailPage() {
       { label: t("activity.metrics.duration"), value: formatDuration(activity?.duration_seconds ?? null) },
     ];
     if (mf.primary) list.push({ label: mf.primary.label, value: mf.primary.value });
-    if (mf.secondary && metricForm === "speed_elevation") {
+    if (mf.secondary) {
       list.push({ label: mf.secondary.label, value: mf.secondary.value });
     }
     return list;
@@ -373,7 +373,7 @@ function ActivityDetailPage() {
         <div className="mx-5 mt-2 grid grid-cols-2 gap-2">
           <div
             className={`rounded-2xl bg-card p-3 shadow-card text-center ${
-              usesPace(activity.activity_type) ? "" : "col-span-2"
+              paceUnitFor(activity.activity_type) ? "" : "col-span-2"
             }`}
           >
             <div className="text-[11px] uppercase tracking-widest text-muted-foreground">
@@ -384,7 +384,7 @@ function ActivityDetailPage() {
             </div>
           </div>
           {/* Pace só nas modalidades a pé (bike usa velocidade média). */}
-          {usesPace(activity.activity_type) && (
+          {paceUnitFor(activity.activity_type) && (
             <div className="rounded-2xl bg-card p-3 shadow-card text-center">
               <div className="text-[11px] uppercase tracking-widest text-muted-foreground">
                 {t("activity.metrics.pace")}

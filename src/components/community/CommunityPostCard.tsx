@@ -156,7 +156,7 @@ export function CommunityPostCard({
       value: fmtDuration(act!.durationSeconds ?? 0),
     });
     if (mf.primary) metrics.push({ label: mf.primary.label, value: mf.primary.value });
-    if (mf.secondary && (activityMeta?.metricForm ?? "speed_elevation") === "speed_elevation") {
+    if (mf.secondary) {
       metrics.push({ label: mf.secondary.label, value: mf.secondary.value });
     }
     // Conquistas de segmento (KOM/top-10) como métrica destacada, estilo Strava.

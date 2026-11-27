@@ -56,7 +56,7 @@ describe("getProfile — fallback (Req 3.4)", () => {
 
   it("retorna DEFAULT_PROFILE para tipo desconhecido", () => {
     // força um valor fora do union para simular dado corrompido/legado
-    expect(getProfile("corrida" as unknown as ActivityType)).toBe(DEFAULT_PROFILE);
+    expect(getProfile("xpto" as unknown as ActivityType)).toBe(DEFAULT_PROFILE);
     expect(getProfile("" as unknown as ActivityType)).toBe(DEFAULT_PROFILE);
   });
 

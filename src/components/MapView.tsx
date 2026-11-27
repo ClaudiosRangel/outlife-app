@@ -45,6 +45,14 @@ const defaultIcon = L.icon({
   shadowSize: [41, 41],
 });
 
+// "Você está aqui": ponto azul com halo.
+const meIcon = L.divIcon({
+  className: "outlife-me-marker",
+  html: '<div style="width:18px;height:18px;border-radius:9999px;background:#2563eb;border:3px solid #fff;box-shadow:0 0 0 6px rgba(37,99,235,.25)"></div>',
+  iconSize: [18, 18],
+  iconAnchor: [9, 9],
+});
+
 function escapeHtml(str: string): string {
   return str.replace(/[&<>"']/g, (ch) => `&#${ch.charCodeAt(0)};`);
 }
@@ -129,6 +137,12 @@ export interface MapViewProps {
   extraMarkers?: ExtraMarker[];
   /** Clique num marcador extra. */
   onExtraMarkerClick?: (m: ExtraMarker) => void;
+  /**
+   * Ponto para centralizar o mapa automaticamente (posição do usuário ou
+   * região buscada). O mapa centraliza na 1ª vez e quando o ponto muda de
+   * lugar de verdade (> 2 km), sem "puxar" o mapa a cada atualização de GPS.
+   */
+  focus?: { lat: number; lng: number } | null;
 }
 
 export type ExtraMarker = {
@@ -147,6 +161,7 @@ export default function MapView({
   onSelectedFriendUnavailable,
   extraMarkers = [],
   onExtraMarkerClick,
+  focus = null,
 }: MapViewProps = {}) {
   const { t } = useTranslation();
   const { user } = useAuth();
@@ -218,7 +233,26 @@ export default function MapView({
     }
   }, [shared, selectedFriendId, onSelectedFriendUnavailable]);
 
+  // Centraliza sozinho em quem está usando o app (sem apertar "Centralizar em mim").
+  const lastFocusRef = useRef<{ lat: number; lng: number } | null>(null);
+  const [mapReady, setMapReady] = useState(false);
+  useEffect(() => {
+    if (!focus || !mapReady || !mapRef.current) return;
+    const prev = lastFocusRef.current;
+    const moved =
+      !prev ||
+      Math.abs(prev.lat - focus.lat) > 0.02 ||
+      Math.abs(prev.lng - focus.lng) > 0.02;
+    if (!moved) return;
+    lastFocusRef.current = focus;
+    mapRef.current.setView([focus.lat, focus.lng], prev ? mapRef.current.getZoom() : 13, { animate: true });
+  }, [focus?.lat, focus?.lng, mapReady]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const centerOnMe = () => {
+    if (focus) {
+      mapRef.current?.setView([focus.lat, focus.lng], 14, { animate: true });
+      return;
+    }
     if (sharingActive && myLat != null && myLng != null) {
       mapRef.current?.setView([myLat, myLng], 13, { animate: true });
     } else {
@@ -268,6 +302,7 @@ export default function MapView({
           style={{ height: "100%", width: "100%" }}
           ref={(m) => {
             mapRef.current = m;
+            if (m && !mapReady) setMapReady(true);
           }}
         >
           {(() => {
@@ -295,6 +330,9 @@ export default function MapView({
               />
             );
           })()}
+          {focus && (
+            <Marker position={[focus.lat, focus.lng]} icon={meIcon} zIndexOffset={1500} interactive={false} />
+          )}
           {markers.map((d) => (
             <Marker
               key={d.id}
@@ -398,7 +436,7 @@ export default function MapView({
           onClick={centerOnMe}
           className="inline-flex items-center gap-1.5 rounded-full bg-card border border-border px-3 py-1.5 text-[11px] font-medium shadow-card"
         >
-          <Locate size={12} /> {sharingActive ? t("location.centerMe") : t("location.centerBrazil")}
+          <Locate size={12} /> {focus || sharingActive ? t("location.centerMe") : t("location.centerBrazil")}
         </button>
       </div>
     </>

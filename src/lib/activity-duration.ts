@@ -85,6 +85,30 @@ export function movingTimeSeconds(
 
 /** Velocidade mínima (m/s) para um trecho entre dois pontos contar como movimento. */
 export const MOVING_MIN_SPEED_MPS = 0.5;
+/**
+ * Velocidade mínima (m/s) para contar como movimento, por modalidade. Escalada
+ * avança devagar (quase só na vertical); natação e surf também são lentos;
+ * pedalada/voo abaixo de ~3,6 km/h é praticamente parado.
+ */
+export const MOVING_MIN_SPEED_BY_TYPE: Record<string, number> = {
+  caminhada: 0.3,
+  trilha: 0.25,
+  corrida: 0.8,
+  pedalada: 1.0,
+  escalada: 0.05,
+  natacao: 0.15,
+  remo: 0.4,
+  surf: 0.3,
+  skate: 0.8,
+  wakeboard: 1.0,
+  voo_livre: 1.0,
+  outro: 0.3,
+};
+
+export function movingMinSpeedFor(activityType: string | null | undefined): number {
+  return (activityType && MOVING_MIN_SPEED_BY_TYPE[activityType]) || MOVING_MIN_SPEED_MPS;
+}
+
 /** Trechos com intervalo maior que isto (s) nunca contam como movimento (perda de sinal/pausa). */
 export const MOVING_MAX_GAP_S = 300;
 
@@ -98,6 +122,7 @@ export const MOVING_MAX_GAP_S = 300;
  */
 export function movingTimeFromPoints(
   points: { lat: number; lng: number; ts: number }[],
+  minSpeedMps: number = MOVING_MIN_SPEED_MPS,
 ): number {
   if (!points || points.length < 2) return 0;
   let total = 0;
@@ -108,7 +133,7 @@ export function movingTimeFromPoints(
     if (!Number.isFinite(dt) || dt <= 0 || dt > MOVING_MAX_GAP_S) continue;
     const d = haversineMeters(a, b);
     if (!Number.isFinite(d)) continue;
-    if (d / dt >= MOVING_MIN_SPEED_MPS) total += dt;
+    if (d / dt >= minSpeedMps) total += dt;
   }
   return Math.round(total);
 }

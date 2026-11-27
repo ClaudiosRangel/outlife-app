@@ -20,6 +20,7 @@ const MapView = lazy(() => import("@/components/MapView"));
  */
 export function ExploreMap({
   markers,
+  center,
   selectedFriendId,
   onSelectedFriendUnavailable,
   onMarkerClick,
@@ -37,6 +38,7 @@ export function ExploreMap({
         selectedFriendId={selectedFriendId}
         onSelectedFriendUnavailable={onSelectedFriendUnavailable}
         extraMarkers={markers}
+        focus={center}
         onExtraMarkerClick={onMarkerClick}
       />
     </Suspense>

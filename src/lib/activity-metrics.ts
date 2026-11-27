@@ -35,6 +35,12 @@ export type ActivityType = "caminhada" | "pedalada" | "trilha" | "outro";
  */
 const PACE_ACTIVITY_TYPES: readonly string[] = ["caminhada", "trilha", "corrida"];
 
+/** Unidade de ritmo da modalidade: "km" (min/km), "100m" (natação) ou null (velocidade km/h). */
+export function paceUnitFor(activityType: string | null | undefined): "km" | "100m" | null {
+  if (activityType === "natacao") return "100m";
+  return usesPace(activityType) ? "km" : null;
+}
+
 /** true quando a modalidade exibe pace (min/km) em vez de velocidade média. */
 export function usesPace(activityType: string | null | undefined): boolean {
   return activityType != null && PACE_ACTIVITY_TYPES.includes(activityType);
@@ -95,9 +101,12 @@ export function computeActivityMetrics(input: ComputeActivityMetricsInput): Acti
   const durationHours = durationSeconds / 3600;
   const averageSpeedKmh = (distanceKm / durationHours).toFixed(1);
 
-  const showsPace = usesPace(activityType);
-  if (!showsPace || distanceKm <= 0) {
+  const unit = paceUnitFor(activityType);
+  if (!unit || distanceKm <= 0) {
     return { averageSpeedKmh, averagePaceLabel: null };
+  }
+  if (unit === "100m") {
+    return { averageSpeedKmh, averagePaceLabel: `${formatMinutesSeconds(durationSeconds / (distanceMeters / 100))}/100m` };
   }
 
   const secondsPerKm = durationSeconds / distanceKm;

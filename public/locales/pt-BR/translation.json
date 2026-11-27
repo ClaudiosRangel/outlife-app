@@ -529,7 +529,7 @@
     "trackActive": "Atividade em andamento",
     "logoutBlocked": {
       "title": "Atividade em andamento",
-      "description": "Você tem uma atividade sendo rastreada. Finalize ou descarte antes de sair.",
+      "description": "Você tem uma atividade sendo gravada. Para sair da conta, finalize a atividade primeiro. A gravação continua mesmo com o celular bloqueado ou sem internet.",
       "finish": "Finalizar atividade",
       "discard": "Descartar atividade",
       "cancel": "Cancelar"
