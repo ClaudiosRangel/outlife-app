@@ -1,12 +1,17 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { FollowBackDialog, type FollowBackTarget } from "@/components/FollowBackDialog";
 import { useTranslation } from "react-i18next";
-import { ArrowLeft, Bell, MessageCircle, Siren, Store } from "lucide-react";
+import { ArrowLeft, Bell, Check, MessageCircle, Siren, Store, UserCheck, X } from "lucide-react";
 import { StatusBar } from "@/components/StatusBar";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/hooks/use-auth";
 import {
+  acceptFriendRequest,
+  fetchFriends,
+  removeFriend,
   fetchNotifications,
   markNotificationsAsRead,
   resolveAsset,
@@ -95,6 +100,7 @@ function NotificationsScreen() {
       .map((n) => {
         if (n.type === "friend_request") return (n.payload as { requesterId?: string }).requesterId;
         if (n.type === "post_like") return (n.payload as { likerId?: string }).likerId;
+        if (n.type === "friend_accepted") return (n.payload as { accepterId?: string }).accepterId;
         if (n.type === "activity_completed") return (n.payload as { authorId?: string }).authorId;
         return undefined;
       })
@@ -138,15 +144,43 @@ function NotificationsScreen() {
       });
   }, [notifications, qc, user?.id]);
 
+  // Estado real dos pedidos (para mostrar Aceitar/Recusar só enquanto pendente).
+  const { data: friendRows = [] } = useQuery({
+    queryKey: ["friends", user?.id],
+    queryFn: fetchFriends,
+    enabled: !!user,
+  });
+  const [followBack, setFollowBack] = useState<FollowBackTarget>(null);
+  const acceptMut = useMutation({
+    mutationFn: (v: { friendshipId: string; otherId: string; name: string }) => acceptFriendRequest(v.friendshipId),
+    onSuccess: (_d, v) => {
+      void qc.invalidateQueries({ queryKey: ["friends", user?.id] });
+      void qc.invalidateQueries({ queryKey: ["friend-suggestions-home"] });
+      setFollowBack({ id: v.otherId, name: v.name });
+    },
+    onError: (e: Error) => toast.error(e.message || "Não foi possível aceitar."),
+  });
+  const declineMut = useMutation({
+    mutationFn: (friendshipId: string) => removeFriend(friendshipId),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["friends", user?.id] });
+      toast.success(t("notifications.declined", "Recusado"));
+    },
+    onError: (e: Error) => toast.error(e.message || "Não foi possível recusar."),
+  });
+
   function renderNotification(n: Notification) {
     const isNew = newlyArrivedIds.has(n.id);
     const cardClassName = `flex items-center gap-3 rounded-2xl bg-card p-3 shadow-card ${isNew ? "animate-pop-in ring-2 ring-primary/40" : ""}`;
 
     if (n.type === "friend_request") {
-      const requesterId = (n.payload as { requesterId?: string }).requesterId;
+      const { requesterId, friendshipId } = n.payload as { requesterId?: string; friendshipId?: string };
       const requester = requesterId ? profilesById[requesterId] : undefined;
+      const row = friendRows.find((r) => r.id === friendshipId);
+      const state = !row ? "gone" : row.status === "accepted" ? "accepted" : row.status === "pending" ? "pending" : "gone";
+      const name = requester?.full_name || t("profile.title");
       return (
-        <div key={n.id} className={cardClassName}>
+        <div key={n.id} className={`${cardClassName} flex-wrap`}>
           <img
             src={resolveAsset(requester?.avatar_url, avatarFallback)}
             alt={requester?.full_name || ""}
@@ -164,7 +198,64 @@ function NotificationsScreen() {
             </div>
           </div>
           {!n.is_read && <span className="h-2 w-2 shrink-0 rounded-full bg-primary" />}
+          {state === "pending" && friendshipId && requesterId ? (
+            <div className="flex w-full gap-2 pl-[52px]">
+              <button
+                type="button"
+                disabled={acceptMut.isPending}
+                onClick={() => acceptMut.mutate({ friendshipId, otherId: requesterId, name })}
+                className="inline-flex flex-1 items-center justify-center gap-1 rounded-xl bg-primary py-2 text-sm font-semibold text-primary-foreground disabled:opacity-60"
+              >
+                <UserCheck size={14} /> {t("notifications.accept", "Aceitar")}
+              </button>
+              <button
+                type="button"
+                disabled={declineMut.isPending}
+                onClick={() => declineMut.mutate(friendshipId)}
+                className="inline-flex flex-1 items-center justify-center gap-1 rounded-xl border border-border py-2 text-sm font-semibold disabled:opacity-60"
+              >
+                <X size={14} /> {t("notifications.decline", "Recusar")}
+              </button>
+            </div>
+          ) : state === "accepted" ? (
+            <div className="flex w-full items-center gap-1 pl-[52px] text-xs font-semibold text-primary">
+              <Check size={13} /> {t("notifications.accepted", "Aceito")}
+            </div>
+          ) : null}
         </div>
+      );
+    }
+
+    if (n.type === "friend_accepted") {
+      const accepterId = (n.payload as { accepterId?: string }).accepterId;
+      const accepter = accepterId ? profilesById[accepterId] : undefined;
+      const inner = (
+        <>
+          <img
+            src={resolveAsset(accepter?.avatar_url, avatarFallback)}
+            alt={accepter?.full_name || ""}
+            className="h-10 w-10 rounded-full object-cover"
+            width={80}
+            height={80}
+          />
+          <div className="min-w-0 flex-1">
+            <div className="text-sm">
+              <span className="font-semibold">{accepter?.full_name || t("profile.title")}</span>{" "}
+              {t("notifications.friendAcceptedText", "aceitou seu pedido. Agora vocês são amigos.")}
+            </div>
+            <div className="mt-0.5 text-xs text-muted-foreground">
+              {new Date(n.created_at).toLocaleString("pt-BR")}
+            </div>
+          </div>
+          {!n.is_read && <span className="h-2 w-2 shrink-0 rounded-full bg-primary" />}
+        </>
+      );
+      return accepterId ? (
+        <Link key={n.id} to="/u/$userId" params={{ userId: accepterId }} className={cardClassName}>
+          {inner}
+        </Link>
+      ) : (
+        <div key={n.id} className={cardClassName}>{inner}</div>
       );
     }
 
@@ -472,6 +563,7 @@ function NotificationsScreen() {
           notifications.map(renderNotification)
         )}
       </section>
+      <FollowBackDialog target={followBack} onClose={() => setFollowBack(null)} />
     </div>
   );
 }

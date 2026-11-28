@@ -1,13 +1,20 @@
 // "Sugestões para você" no Início, no estilo do Instagram: cards lado a lado
-// com foto, nome, motivo, botão Seguir (envia solicitação de amizade) e X para
-// dispensar. Dispensados ficam guardados no aparelho e não voltam.
+// com foto, nome, motivo, botão Seguir (envia pedido de amizade) e X para
+// dispensar. O estado vem do banco (user_friends): pedido enviado continua
+// "Aguardando resposta" ao sair e voltar para a tela.
 import { useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, UserPlus, X } from "lucide-react";
+import { Clock, UserCheck, UserPlus, X } from "lucide-react";
 import { toast } from "sonner";
 import avatarFallback from "@/assets/avatar-default.svg";
-import { fetchFriendSuggestions, resolveAsset, sendFriendRequest, type FriendSuggestion } from "@/lib/api";
+import {
+  fetchFriendSuggestions,
+  fetchFriends,
+  resolveAsset,
+  sendFriendRequest,
+  type FriendSuggestion,
+} from "@/lib/api";
 import { useAuth } from "@/hooks/use-auth";
 
 const DISMISSED_KEY = "outvitar:dismissed-suggestions:";
@@ -27,6 +34,7 @@ function reasonLabel(reason: FriendSuggestion["reason"]): string {
   if (reason === "common_activity") return "Faz a mesma atividade";
   if (reason === "partner") return "Parceiro OutVitar";
   if (reason === "active_user") return "Ativo no OutVitar";
+  if (reason === "pending_sent") return "Pedido enviado";
   return "Sugestão para você";
 }
 
@@ -34,7 +42,6 @@ export function FriendSuggestionsCarousel() {
   const { user } = useAuth();
   const qc = useQueryClient();
   const [dismissed, setDismissed] = useState<string[]>(() => loadDismissed(user?.id));
-  const [sent, setSent] = useState<string[]>([]);
 
   const { data: suggestions = [] } = useQuery({
     queryKey: ["friend-suggestions-home", user?.id],
@@ -43,19 +50,37 @@ export function FriendSuggestionsCarousel() {
     staleTime: 5 * 60_000,
   });
 
+  // Mesma key da tela Amigos: aceitar/enviar lá atualiza aqui também.
+  const { data: friendRows = [] } = useQuery({
+    queryKey: ["friends", user?.id],
+    queryFn: fetchFriends,
+    enabled: !!user,
+  });
+
+  // Estado da relação com cada pessoa, lido do banco.
+  const relation = useMemo(() => {
+    const map = new Map<string, "pending" | "accepted">();
+    for (const r of friendRows) {
+      if (r.status !== "pending" && r.status !== "accepted") continue;
+      const other = r.requester_id === user?.id ? r.addressee_id : r.requester_id;
+      if (r.status === "accepted" || map.get(other) !== "accepted") map.set(other, r.status);
+    }
+    return map;
+  }, [friendRows, user?.id]);
+
+  // Quem já é amigo some da faixa; quem tem pedido pendente fica com o status.
   const visible = useMemo(
-    () => suggestions.filter((s) => !dismissed.includes(s.id)),
-    [suggestions, dismissed],
+    () => suggestions.filter((s) => !dismissed.includes(s.id) && relation.get(s.id) !== "accepted"),
+    [suggestions, dismissed, relation],
   );
 
   const followMut = useMutation({
     mutationFn: (id: string) => sendFriendRequest(id),
-    onSuccess: (_d, id) => {
-      setSent((prev) => [...prev, id]);
-      void qc.invalidateQueries({ queryKey: ["friend-suggestions"] });
-      toast.success("Solicitação de amizade enviada.");
+    onSuccess: async () => {
+      await qc.invalidateQueries({ queryKey: ["friends", user?.id] });
+      toast.success("Pedido enviado. Aguardando resposta.");
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(e.message || "Não foi possível enviar o pedido."),
   });
 
   const dismiss = (id: string) => {
@@ -80,7 +105,13 @@ export function FriendSuggestionsCarousel() {
       </div>
       <div className="mt-3 flex snap-x snap-mandatory gap-3 overflow-x-auto px-5 pb-2 [scrollbar-width:none]">
         {visible.map((s) => {
-          const done = sent.includes(s.id);
+          const rel = relation.get(s.id);
+          const sending = followMut.isPending && followMut.variables === s.id;
+          const pending = rel === "pending" || sending;
+          // Pedido que ELE me mandou: leva para Amigos, onde dá para aceitar.
+          const incoming = friendRows.some(
+            (r) => r.status === "pending" && r.requester_id === s.id && r.addressee_id === user.id,
+          );
           const name = s.full_name || s.username || "Aventureiro";
           return (
             <div
@@ -106,17 +137,26 @@ export function FriendSuggestionsCarousel() {
                 <div className="mt-2 line-clamp-1 text-sm font-semibold">{name}</div>
                 <div className="line-clamp-1 text-[11px] text-muted-foreground">{reasonLabel(s.reason)}</div>
               </Link>
-              <button
-                type="button"
-                disabled={done || followMut.isPending}
-                onClick={() => followMut.mutate(s.id)}
-                className={`mt-3 inline-flex w-full items-center justify-center gap-1 rounded-xl py-2 text-sm font-semibold ${
-                  done ? "bg-secondary text-foreground/70" : "bg-primary text-primary-foreground"
-                }`}
-              >
-                {done ? <Check size={14} /> : <UserPlus size={14} />}
-                {done ? "Solicitado" : "Seguir"}
-              </button>
+              {incoming ? (
+                <Link
+                  to="/amigos"
+                  className="mt-3 inline-flex w-full items-center justify-center gap-1 rounded-xl bg-primary py-2 text-sm font-semibold text-primary-foreground"
+                >
+                  <UserCheck size={14} /> Responder
+                </Link>
+              ) : (
+                <button
+                  type="button"
+                  disabled={pending}
+                  onClick={() => followMut.mutate(s.id)}
+                  className={`mt-3 inline-flex w-full items-center justify-center gap-1 rounded-xl py-2 text-xs font-semibold ${
+                    pending ? "bg-secondary text-foreground/70" : "bg-primary text-sm text-primary-foreground"
+                  }`}
+                >
+                  {pending ? <Clock size={13} /> : <UserPlus size={14} />}
+                  {pending ? "Aguardando resposta" : "Seguir"}
+                </button>
+              )}
             </div>
           );
         })}

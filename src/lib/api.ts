@@ -1890,6 +1890,23 @@ export async function sendFriendRequest(addresseeId: string) {
   const { error } = await supabase
     .from("user_friends" as never)
     .insert({ requester_id: userData.user.id, addressee_id: addresseeId, status: "pending" } as never);
+  // Pedido já enviado antes (ou já são amigos): não é erro para o usuário.
+  if (error && (error as { code?: string }).code === "23505") return;
+  if (error) throw error;
+}
+
+/**
+ * Segue as publicações de alguém (linha 'following'), sem desfazer se já
+ * segue. Usado no "Seguir de volta" depois de aceitar um pedido de amizade.
+ */
+export async function followAuthor(authorId: string): Promise<void> {
+  const { data: userData } = await supabase.auth.getUser();
+  if (!userData.user) throw new Error("Não autenticado");
+  if (authorId === userData.user.id) return;
+  const { error } = await supabase
+    .from("user_friends" as never)
+    .insert({ requester_id: userData.user.id, addressee_id: authorId, status: "following" } as never);
+  if (error && (error as { code?: string }).code === "23505") return;
   if (error) throw error;
 }
 

@@ -96,7 +96,8 @@ async function sendFcmPush(
 function getNotificationContent(type: string): { title: string; body: string } {
   switch (type) {
     case "sos": return { title: "SOS - OutVitar", body: "Um amigo pediu socorro! Abra o mapa para ver onde ele está." };
-    case "friend_request": return { title: "OutVitar", body: "Você recebeu uma solicitação de amizade!" };
+    case "friend_request": return { title: "OutVitar", body: "Você recebeu um pedido para seguir. Toque para responder." };
+    case "friend_accepted": return { title: "OutVitar", body: "Seu pedido foi aceito! Agora vocês são amigos." };
     case "post_like": return { title: "OutVitar", body: "Alguém curtiu sua publicação!" };
     case "activity_completed": return { title: "OutVitar", body: "Um amigo concluiu uma atividade!" };
     case "partner_lead": return { title: "OutVitar", body: "Alguém demonstrou interesse no seu perfil!" };

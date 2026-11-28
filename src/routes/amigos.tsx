@@ -7,6 +7,7 @@ import { ArrowLeft, Search, Sparkles, UserCheck, UserMinus, UserPlus } from "luc
 import { StatusBar } from "@/components/StatusBar";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { FollowBackDialog, type FollowBackTarget } from "@/components/FollowBackDialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/hooks/use-auth";
 import {
@@ -133,6 +134,8 @@ function FriendsScreen() {
   const suggestionReasonLabel = (reason: FriendSuggestion["reason"]): string =>
     reason === "friend_of_friend"
       ? t("friends.reasonFriendOfFriend")
+      : reason === "pending_sent"
+        ? t("friends.reasonPendingSent", "Pedido enviado")
       : reason === "partner"
         ? t("friends.reasonPartner", "Parceiro OutVitar")
         : reason === "active_user"
@@ -141,7 +144,6 @@ function FriendsScreen() {
 
   const handleAddSuggestion = (s: FriendSuggestion) => {
     if (!user || s.id === user.id) return;
-    setDismissedSuggestions((prev) => [...prev, s.id]);
     sendRequestMutation.mutate(s.id);
   };
 
@@ -154,11 +156,13 @@ function FriendsScreen() {
     onError: (err: Error) => toast.error(err.message || t("friends.genericError")),
   });
 
+  // Depois de aceitar, pergunta se quer seguir de volta.
+  const [followBack, setFollowBack] = useState<FollowBackTarget>(null);
   const acceptMutation = useMutation({
-    mutationFn: (id: string) => acceptFriendRequest(id),
-    onSuccess: () => {
+    mutationFn: (v: { id: string; otherId: string; name: string }) => acceptFriendRequest(v.id),
+    onSuccess: (_d, v) => {
       qc.invalidateQueries({ queryKey: ["friends", user?.id] });
-      toast.success(t("friends.requestAccepted"));
+      setFollowBack({ id: v.otherId, name: v.name });
     },
     onError: (err: Error) => toast.error(err.message || t("friends.genericError")),
   });
@@ -265,15 +269,21 @@ function FriendsScreen() {
                       </div>
                     </div>
                   </Link>
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    onClick={() => handleAddSuggestion(s)}
-                    disabled={sendRequestMutation.isPending}
-                    className="shrink-0"
-                  >
-                    <UserPlus size={14} className="mr-1" /> {t("friends.sendRequest")}
-                  </Button>
+                  {relationshipFor(s.id) === "pending" ? (
+                    <span className="shrink-0 rounded-md bg-secondary px-3 py-1.5 text-xs font-semibold text-foreground/70">
+                      {t("friends.statusPending")}
+                    </span>
+                  ) : (
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => handleAddSuggestion(s)}
+                      disabled={sendRequestMutation.isPending}
+                      className="shrink-0"
+                    >
+                      <UserPlus size={14} className="mr-1" /> {t("friends.sendRequest")}
+                    </Button>
+                  )}
                 </div>
               ))
             )}
@@ -394,7 +404,9 @@ function FriendsScreen() {
                   </Link>
                   <Button
                     size="sm"
-                    onClick={() => acceptMutation.mutate(row.id)}
+                    onClick={() =>
+                      acceptMutation.mutate({ id: row.id, otherId, name: other?.full_name || t("profile.title") })
+                    }
                     disabled={acceptMutation.isPending}
                     className="shrink-0"
                   >
@@ -463,6 +475,7 @@ function FriendsScreen() {
           )}
         </div>
       </section>
+      <FollowBackDialog target={followBack} onClose={() => setFollowBack(null)} />
     </div>
   );
 }
