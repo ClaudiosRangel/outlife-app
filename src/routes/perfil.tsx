@@ -69,6 +69,7 @@ import { useTranslation } from "react-i18next";
 import i18n from "@/lib/i18n";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { loadActive } from "@/lib/activity-storage";
+import { isOnboardingHidden, setOnboardingHidden } from "@/lib/onboarding-pref";
 import { ProfileView } from "@/routes/profile-view";
 
 export const Route = createFileRoute("/perfil")({
@@ -109,6 +110,10 @@ function Profile() {
   const [logoutBlockedOpen, setLogoutBlockedOpen] = useState(false);
   // "Dê sua opinião" — Sheet de feedback do app (visível a todos).
   const [feedbackOpen, setFeedbackOpen] = useState(false);
+  const [guideHidden, setGuideHidden] = useState(() => (user ? isOnboardingHidden(user.id) : false));
+  useEffect(() => {
+    if (user) setGuideHidden(isOnboardingHidden(user.id));
+  }, [user]);
   const [feedbackMsg, setFeedbackMsg] = useState("");
   const [feedbackRating, setFeedbackRating] = useState(0);
 
@@ -519,8 +524,20 @@ function Profile() {
           onClick={() => window.dispatchEvent(new Event("outvitar:open-onboarding"))}
           className="mb-2 flex w-full items-center justify-center gap-2 rounded-xl border border-border bg-card py-3 text-sm font-semibold text-foreground active:scale-[0.98] transition-transform"
         >
-          Rever o guia do app
+          Ver o guia do app
         </button>
+        {user && (
+          <label className="mb-2 flex w-full cursor-pointer items-center justify-between rounded-xl border border-border bg-card px-3 py-3 text-sm">
+            <span className="font-medium">Mostrar o guia ao abrir o app</span>
+            <Switch
+              checked={!guideHidden}
+              onCheckedChange={(on) => {
+                setOnboardingHidden(user.id, !on);
+                setGuideHidden(!on);
+              }}
+            />
+          </label>
+        )}
         <button
           onClick={() => setFeedbackOpen(true)}
           className="flex w-full items-center justify-between rounded-2xl bg-card p-3 shadow-card"

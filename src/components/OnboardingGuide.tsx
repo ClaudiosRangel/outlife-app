@@ -33,16 +33,17 @@ const SLIDES = [
 
 type PermState = "idle" | "asking" | "granted" | "denied";
 
-export function OnboardingGuide({ onDone }: { onDone: () => void }) {
+export function OnboardingGuide({ onDone }: { onDone: (dontShowAgain: boolean) => void }) {
   const { t } = useTranslation();
   const [step, setStep] = useState(0); // 0..2 = telas, 3 = preparação
   const [modality, setModality] = useState<string | null>(() => getPreferredActivity());
   const [locState, setLocState] = useState<PermState>("idle");
   const [notifState, setNotifState] = useState<PermState>("idle");
+  const [dontShowAgain, setDontShowAgain] = useState(false);
 
   const finish = () => {
     if (modality) setPreferredActivity(modality);
-    onDone();
+    onDone(dontShowAgain);
   };
 
   const askLocation = () => {
@@ -90,6 +91,15 @@ export function OnboardingGuide({ onDone }: { onDone: () => void }) {
         </button>
       </div>
       {children}
+      <label className="mt-3 flex cursor-pointer items-center justify-center gap-2 px-5 text-sm text-muted-foreground">
+        <input
+          type="checkbox"
+          checked={dontShowAgain}
+          onChange={(e) => setDontShowAgain(e.target.checked)}
+          className="h-5 w-5 accent-[hsl(var(--primary))]"
+        />
+        Não mostrar mais este guia
+      </label>
     </div>
   );
 
