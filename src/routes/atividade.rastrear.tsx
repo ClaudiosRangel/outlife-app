@@ -44,6 +44,9 @@ import { enqueueActivity } from "@/lib/activity-storage";
 import { useActivitySync } from "@/hooks/use-activity-sync";
 import { ReviewPromptDialog } from "@/components/ReviewPromptDialog";
 import { computeActivityMetrics, paceUnitFor } from "@/lib/activity-metrics";
+import { ActivityTypePicker } from "@/components/ActivityTypePicker";
+import { SosButton } from "@/components/SosButton";
+import { getPreferredActivity, setPreferredActivity } from "@/lib/preferred-activity";
 import { mpsToKmh } from "@/lib/instant-speed";
 import { generateActivityMapSnapshot } from "@/lib/activity-map-snapshot";
 import { getActivityIcon } from "@/lib/activity-icons";
@@ -56,7 +59,7 @@ export const Route = createFileRoute("/atividade/rastrear")({
   component: TrackActivityPage,
   head: () => ({
     meta: [
-      { title: "Rastrear atividade — OutVitar" },
+      { title: "Gravar atividade — OutVitar" },
       { name: "description", content: "Registre sua trilha em tempo real." },
       { name: "robots", content: "noindex" },
     ],
@@ -138,6 +141,21 @@ function TrackActivityPage() {
   const [activityType, setActivityType] = useState<ActivityType | null>(
     (tracker.activityType as ActivityType) ?? null
   );
+  // Seletor "O que você vai fazer?" em tela cheia: abre ao entrar na tela sem
+  // atividade em andamento. A última modalidade usada fica em destaque.
+  const [preferredActivity] = useState<string | null>(() => getPreferredActivity());
+  const [pickerOpen, setPickerOpen] = useState(() => !tracker.activityType);
+  // Atividade restaurada (app reaberto no meio da gravação): o tipo chega do
+  // tracker depois da montagem; sincroniza para métricas e salvamento.
+  useEffect(() => {
+    if (!activityType && tracker.activityType) setActivityType(tracker.activityType as ActivityType);
+  }, [tracker.activityType]); // eslint-disable-line react-hooks/exhaustive-deps
+  const pickActivity = (code: string) => {
+    setActivityType(code as ActivityType);
+    tracker.setActivityType(code);
+    setPreferredActivity(code);
+    setPickerOpen(false);
+  };
   const [savedActivityId, setSavedActivityId] = useState<string | null>(null);
   const [reviewDestinationId, setReviewDestinationId] = useState<string | null>(null);
   const [reviewOpen, setReviewOpen] = useState(false);
@@ -491,6 +509,20 @@ function TrackActivityPage() {
 
   return (
     <div className="flex min-h-screen flex-col pb-6">
+      {pickerOpen && isIdle && !tracker.hasOrphan && (
+        <ActivityTypePicker
+          options={typeOptions}
+          preferred={activityType ?? preferredActivity}
+          onPick={pickActivity}
+          onClose={() => {
+            setPickerOpen(false);
+            if (!activityType) {
+              if (typeof window !== "undefined" && window.history.length > 1) window.history.back();
+              else navigate({ to: "/" });
+            }
+          }}
+        />
+      )}
       <div className="bg-gradient-forest px-5 pb-4 text-white">
         <StatusBar light />
         <div className="flex items-center justify-between pt-2">
@@ -500,7 +532,7 @@ function TrackActivityPage() {
           <span className="text-xs font-medium uppercase tracking-widest text-white/70">
             {t("activity.trackTitle")}
           </span>
-          <span className="w-9" />
+          {isTracking || isPaused ? <SosButton /> : <span className="w-9" />}
         </div>
       </div>
 
@@ -633,50 +665,48 @@ function TrackActivityPage() {
           válido estiver selecionado. */}
       {/* Seletor de tipo por ÍCONES (estilo Strava): faixa horizontal de
           atividades; o selecionado fica destacado. Substitui o dropdown. */}
-      {isIdle && !tracker.hasOrphan && (
-        <div className="mx-5 mt-5">
-          <div className="mb-2 text-center text-xs font-medium uppercase tracking-widest text-muted-foreground">
-            {t("activity.activityTypeLabel")}
+      {isIdle && !tracker.hasOrphan && (() => {
+        const opt = typeOptions.find((o) => o.code === activityType);
+        const { Icon } = getActivityIcon(opt?.iconKey ?? "activity");
+        return (
+          <div className="mx-5 mt-5">
+            <button
+              type="button"
+              onClick={() => setPickerOpen(true)}
+              className="flex w-full items-center gap-3 rounded-2xl border border-border bg-card p-3 text-left shadow-card active:scale-[0.99]"
+            >
+              <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-primary/10 text-primary">
+                <Icon size={24} aria-hidden />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-[11px] uppercase tracking-widest text-muted-foreground">
+                  {t("activity.activityTypeLabel")}
+                </span>
+                <span className="block truncate text-base font-semibold">
+                  {opt ? t(`activity.activityTypes.${opt.code}`, { defaultValue: opt.name }) : "Escolha a atividade"}
+                </span>
+              </span>
+              <span className="shrink-0 text-sm font-semibold text-primary">{opt ? "Trocar" : "Escolher"}</span>
+            </button>
+            <p className="mt-2 text-center text-[11px] text-muted-foreground">
+              {sharingMode && sharingMode !== "none"
+                ? "Seus amigos veem você no mapa durante a atividade."
+                : "Sua localização não está sendo compartilhada."}{" "}
+              {(!sharingMode || sharingMode === "none") && (
+                <Link to="/perfil" className="font-semibold text-primary">Alterar</Link>
+              )}
+            </p>
           </div>
-          {/* overflow-x-auto SEM justify-center: com justify-center o primeiro
-              item ficava cortado na borda esquerda quando a faixa transborda
-              (não dava para rolar até ele). O inner `w-max mx-auto` centraliza
-              quando cabe e, ao transbordar, começa da esquerda sem cortar.
-              `px-1` garante folga nas bordas. */}
-          <div className="overflow-x-auto scrollbar-hide pb-1">
-            <div className="flex w-max mx-auto gap-2 px-1">
-              {typeOptions.map((opt) => {
-                const { Icon } = getActivityIcon(opt.iconKey);
-                const active = activityType === opt.code;
-                return (
-                  <button
-                    key={opt.code}
-                    type="button"
-                    onClick={() => { setActivityType(opt.code as ActivityType); tracker.setActivityType(opt.code); }}
-                    aria-label={t(`activity.activityTypes.${opt.code}`, { defaultValue: opt.name })}
-                    className={`flex shrink-0 flex-col items-center gap-1 rounded-2xl px-3 py-2 transition-base ${
-                      active ? "bg-primary text-primary-foreground shadow-card" : "bg-secondary text-secondary-foreground"
-                    }`}
-                  >
-                    <Icon size={22} aria-hidden />
-                    <span className="text-[10px] font-medium">
-                      {t(`activity.activityTypes.${opt.code}`, { defaultValue: opt.name })}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        </div>
-      )}
+        );
+      })()}
 
       <div className="mx-5 mt-4 flex flex-col gap-2">
         {isIdle && !tracker.hasOrphan && (
           <div className="flex flex-col items-center py-2">
             <button
               type="button"
-              onClick={handleStart}
-              disabled={isSaving || !activityType}
+              onClick={activityType ? handleStart : () => setPickerOpen(true)}
+              disabled={isSaving}
               className="flex h-28 w-28 flex-col items-center justify-center gap-1 rounded-full text-white shadow-xl transition-transform active:scale-95 disabled:opacity-50"
               style={{ backgroundColor: "#f97316" }}
               aria-label={t("activity.start")}
@@ -684,9 +714,13 @@ function TrackActivityPage() {
               <Play size={28} fill="currentColor" />
               <span className="text-xs font-bold uppercase tracking-wide">{t("activity.startShort", "Iniciar")}</span>
             </button>
-            {!activityType && (
+            {!activityType ? (
               <span className="mt-2 text-[11px] text-muted-foreground">
                 {t("activity.selectActivityType")}
+              </span>
+            ) : (
+              <span className="mt-3 max-w-[16rem] text-center text-[11px] text-muted-foreground">
+                Dica: pode bloquear a tela. A gravação continua, mesmo sem internet.
               </span>
             )}
           </div>

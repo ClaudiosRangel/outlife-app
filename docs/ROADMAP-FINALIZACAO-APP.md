@@ -15,6 +15,24 @@
 > 5. **SOS**: botão no mapa com confirmação → RPC `set_sos` (força 'amigos') + `notify_friends_sos` (notificação 'sos' + push). Marcador vermelho pulsante, faixa vermelha em todas as telas; só o dono desliga. Migration `20261122100000_presence-sos.sql` aplicada 2× + reload (item 57).
 > **Limite:** presença só com app aberto (em 2º plano só durante atividade gravada). **FALTA:** push na main e teste no aparelho com dois amigos.
 
+> **🧭 APP MAIS INTUITIVO + SEGUIR CORRIGIDO + OFFLINE (24–28/11/2026, APK 28/11 19:21):**
+> 1. **Glossário:** um nome por coisa — Seguir / Aguardando resposta / Amigos / Seguindo / Gravar / Começar
+>    atividade / Destinos / Parceiros / Perfil (barra de baixo "Você" → "Perfil").
+> 2. **Gravar:** tela cheia "O que você vai fazer?" (`ActivityTypePicker`) ao entrar; última usada em destaque
+>    (`src/lib/preferred-activity.ts`); chip "Trocar"; SOS no topo durante a gravação; dica de tela bloqueada.
+>    Corrigido: tipo da atividade restaurada agora volta para a tela (antes ficava nulo após reabrir o app).
+> 3. **Início:** sem a foto de 460 px; topo compacto (logo, busca, perfil, sino, saudação + slogan) e, em ordem,
+>    Começar atividade · Amigos agora · Perto de você · Sua semana · Sugestões · Eventos · Loja · Categorias ·
+>    Destinos · Parceiros (`src/components/home/HomeQuickSections.tsx`).
+> 4. **Guia de primeiro uso** (`OnboardingGuide`, no AuthGate): 3 telas + preparação (modalidade, localização,
+>    notificações). Automático só para contas criadas a partir de 28/11/2026; "Rever o guia do app" no Perfil.
+> 5. **Seguir:** estado vem do banco (pedido enviado fica "Aguardando resposta"); Aceitar/Recusar na notificação;
+>    notificação + push 'friend_accepted'; diálogo "Seguir de volta"; só o destinatário aceita (trigger).
+>    Migrations 20261128100000/110000/120000 (itens 61–63).
+> 6. **Offline/sessão (24/11):** sessão mantida sem internet (use-auth), início de atividade offline, não sai da
+>    conta com atividade ativa; Explorar centraliza na posição; regras por modalidade; serviço com destino livre.
+> **FALTA:** testar no aparelho; badge do ícone (iOS precisa APNs/Firebase iOS — passos B2/B6 do guia iOS).
+
 > **👤 AVATAR PADRÃO + OCULTAR USUÁRIO + BOAS-VINDAS (16/11/2026, local, NÃO commitado):**
 > 1. **Avatar padrão estilo Instagram** (`src/assets/avatar-default.svg`, silhueta branca em fundo cinza)
 >    substitui a foto `avatar-rafael.jpg` em todos os fallbacks (17 arquivos) e nos pontos que

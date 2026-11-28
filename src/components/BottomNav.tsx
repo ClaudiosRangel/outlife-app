@@ -80,7 +80,7 @@ export function BottomNav() {
     { key: "home", to: "/", label: t("nav.home"), icon: Home },
     { key: "explore", to: "/explorar", label: t("nav.explore"), icon: Compass },
     { key: "community", to: "/comunidade", label: t("nav.community"), icon: Users },
-    { key: "profile", to: user ? "/perfil" : "/login", label: t("nav.you", "Você"), icon: User },
+    { key: "profile", to: user ? "/perfil" : "/login", label: t("nav.you", "Perfil"), icon: User },
   ];
   const leftTabs = sideTabs.slice(0, 2);
   const rightTabs = sideTabs.slice(2);

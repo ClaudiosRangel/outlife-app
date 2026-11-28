@@ -12,7 +12,7 @@
     "community": "Community",
     "profile": "Profile",
     "record": "Record",
-    "you": "You",
+    "you": "Profile",
     "events": "Events"
   },
   "auth": {
@@ -294,8 +294,8 @@
     }
   },
   "marketplace": {
-    "title": "Marketplace",
-    "header": "Outdoor Marketplace",
+    "title": "Partners",
+    "header": "Partners",
     "headline": "Verified partners",
     "subtitle": "Outdoor businesses and pros with the Cadastur seal.",
     "verifyCta": "I'm a business · Verify Cadastur →",
@@ -383,7 +383,7 @@
   "partner": {
     "notFound": "Partner not found",
     "notFoundDescription": "The partner you are looking for is not registered on OutVitar.",
-    "backToMarketplace": "Back to Marketplace",
+    "backToMarketplace": "Back to partners",
     "reviews": "reviews",
     "topRated": "Top rated",
     "cadasturActive": "Cadastur active",
@@ -525,7 +525,7 @@
     },
     "nextAdventure": "Next adventure",
     "checklist": "Outdoor checklist",
-    "trackCta": "Track new activity",
+    "trackCta": "Start activity",
     "trackActive": "Activity in progress",
     "logoutBlocked": {
       "title": "Activity in progress",
@@ -881,7 +881,7 @@
     "apply": "Apply filters"
   },
   "activity": {
-    "trackTitle": "Track activity",
+    "trackTitle": "Record activity",
     "detailTitle": "Activity details",
     "start": "Start activity",
     "startShort": "Start",
@@ -1094,7 +1094,7 @@
     "searchPlaceholder": "Search by name or username…",
     "searchResults": "Search results",
     "emptySearch": "No users found.",
-    "pendingReceived": "Received requests",
+    "pendingReceived": "Requests to follow you",
     "emptyPendingReceived": "No pending requests.",
     "accepted": "My friends",
     "emptyAccepted": "You don't have any friends yet. Search for people to get started.",

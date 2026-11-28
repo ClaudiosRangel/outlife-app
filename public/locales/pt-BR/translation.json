@@ -12,7 +12,7 @@
     "community": "Comunidade",
     "profile": "Perfil",
     "record": "Gravar",
-    "you": "Você",
+    "you": "Perfil",
     "events": "Eventos"
   },
   "auth": {
@@ -82,7 +82,7 @@
     "adventurer": "Sou aventureiro",
     "adventurerDesc": "Quero descobrir trilhas, destinos e parceiros.",
     "partner": "Sou parceiro",
-    "partnerDesc": "Tenho um negócio e quero aparecer no marketplace.",
+    "partnerDesc": "Tenho um negócio e quero aparecer como parceiro no OutVitar.",
     "aboutBusiness": "Sobre seu negócio",
     "chooseCategory": "Escolha a categoria que melhor descreve seu trabalho.",
     "category": "Categoria",
@@ -234,7 +234,7 @@
       "friends": "amigos",
       "events": "eventos",
       "partners": "parceiros",
-      "places": "lugares",
+      "places": "destinos",
       "friendActive": "em atividade agora",
       "friendDoing": "em {{activity}}",
       "nextEvent": "Próximo evento",
@@ -294,8 +294,8 @@
     }
   },
   "marketplace": {
-    "title": "Marketplace",
-    "header": "Marketplace Outdoor",
+    "title": "Parceiros",
+    "header": "Parceiros",
     "headline": "Parceiros verificados",
     "subtitle": "Empresas e profissionais do setor outdoor com selo Cadastur.",
     "verifyCta": "Sou empresa · Verificar Cadastur →",
@@ -383,7 +383,7 @@
   "partner": {
     "notFound": "Parceiro não encontrado",
     "notFoundDescription": "O parceiro que você busca não está cadastrado no OutVitar.",
-    "backToMarketplace": "Voltar ao Marketplace",
+    "backToMarketplace": "Voltar aos parceiros",
     "reviews": "avaliações",
     "topRated": "Top avaliado",
     "cadasturActive": "Cadastur ativo",
@@ -525,7 +525,7 @@
     },
     "nextAdventure": "Próxima aventura",
     "checklist": "Checklist outdoor",
-    "trackCta": "Rastrear nova atividade",
+    "trackCta": "Começar atividade",
     "trackActive": "Atividade em andamento",
     "logoutBlocked": {
       "title": "Atividade em andamento",
@@ -881,7 +881,7 @@
     "apply": "Aplicar filtros"
   },
   "activity": {
-    "trackTitle": "Rastrear atividade",
+    "trackTitle": "Gravar atividade",
     "detailTitle": "Detalhes da atividade",
     "start": "Iniciar atividade",
     "startShort": "Iniciar",
@@ -969,7 +969,7 @@
       "saved": "Atividade salva com sucesso.",
       "discarded": "Atividade descartada.",
       "tooShort": "Trajeto muito curto para salvar.",
-      "trackingStartError": "Não foi possível iniciar o rastreamento. Verifique a permissão de localização e tente novamente."
+      "trackingStartError": "Não foi possível começar a gravação. Verifique a permissão de localização e tente novamente."
     }
   },
   "checklist": {
@@ -1094,8 +1094,8 @@
     "searchPlaceholder": "Buscar por nome ou usuário…",
     "searchResults": "Resultados da busca",
     "emptySearch": "Nenhum usuário encontrado.",
-    "pendingReceived": "Solicitações recebidas",
-    "emptyPendingReceived": "Nenhuma solicitação pendente.",
+    "pendingReceived": "Pedidos para seguir você",
+    "emptyPendingReceived": "Nenhum pedido pendente.",
     "accepted": "Meus amigos",
     "emptyAccepted": "Você ainda não tem amigos. Busque pessoas para começar.",
     "sendRequest": "Seguir",
@@ -1107,9 +1107,9 @@
     "requestSent": "Pedido enviado. Aguardando resposta.",
     "requestAccepted": "Pedido aceito. Agora vocês são amigos.",
     "friendRemoved": "Amigo removido.",
-    "errorSelf": "Não é possível enviar uma solicitação para você mesmo.",
+    "errorSelf": "Você não pode seguir a si mesmo.",
     "errorAlreadyFriends": "Vocês já são amigos.",
-    "errorAlreadyPending": "Já existe uma solicitação pendente com esse usuário.",
+    "errorAlreadyPending": "Você já enviou um pedido. Aguardando resposta.",
     "genericError": "Não foi possível concluir a ação. Tente novamente.",
     "suggestionsTitle": "Sugestões para você",
     "reasonFriendOfFriend": "Amigo em comum",
@@ -1362,7 +1362,7 @@
     "updateNow": "Atualizar agora",
     "lastUpdate": "Atualizado",
     "permissionDenied": "Permissão de localização negada pelo navegador.",
-    "batteryHint": "O rastreamento contínuo pode consumir mais bateria. Atualizamos a cada 3 minutos.",
+    "batteryHint": "Compartilhar a localização pode consumir um pouco mais de bateria. Ela é atualizada a cada 30 segundos com o app aberto.",
     "centerMe": "Centralizar em mim",
     "centerBrazil": "Centralizar no Brasil",
     "viewProfile": "Ver perfil"

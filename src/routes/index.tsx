@@ -4,7 +4,6 @@ import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { Bell, MapPin, Search, Sparkles, ArrowRight, Calendar, Users, Trophy, BarChart3, Plus } from "lucide-react";
 import { BrandLogo } from "@/components/BrandLogo";
-import hero from "@/assets/hero-mountain.jpg";
 import seloCadastur from "@/assets/selo-cadastur.jpg";
 import avatarFallback from "@/assets/avatar-default.svg";
 import { StatusBar } from "@/components/StatusBar";
@@ -12,6 +11,7 @@ import { Stars } from "@/components/Stars";
 import { fetchAppContent, fetchDestinations, fetchMyProfile, fetchPartners, fetchUnreadNotificationCount, fetchCommunityCampaigns, resolveAsset, type Destination } from "@/lib/api";
 import CampaignCarousel from "@/components/CampaignCarousel";
 import { FriendSuggestionsCarousel } from "@/components/FriendSuggestionsCarousel";
+import { HomeFriendsNow, HomeNearby, HomeStartActivityCard, HomeWeek } from "@/components/home/HomeQuickSections";
 import { useAuth } from "@/hooks/use-auth";
 import { playNotificationSound } from "@/lib/notification-sound";
 import { supabase } from "@/integrations/supabase/client";
@@ -126,31 +126,22 @@ function Home() {
   );
   return (
     <div className="animate-float-up">
-      {/* Hero */}
-      <section className="relative h-[460px] overflow-hidden">
-        <img src={hero} alt="Aventureiro no topo de uma montanha ao amanhecer" className="absolute inset-0 h-full w-full object-cover" width={1024} height={1280} />
-        <div className="absolute inset-0 bg-gradient-hero" />
+      {/* Topo compacto (sem a foto grande): logo, busca, perfil e sino. */}
+      <section className="bg-gradient-forest pb-5 text-white">
         <StatusBar light />
-        <div className="relative z-10 flex items-center justify-between px-5 pt-2">
-          {/* Logo transparente, bem maior (a arte já contém o wordmark
-              "OutVitar", então não repetimos o texto ao lado). */}
-          <BrandLogo size={104} withWordmark={false} onImage />
+        <div className="flex items-center justify-between px-5 pt-1">
+          <BrandLogo size={56} withWordmark={false} onImage />
           <div className="flex items-center gap-2">
-            <Link to="/busca" className="grid h-10 w-10 place-items-center rounded-full bg-white/15 text-white backdrop-blur-md">
+            <Link to="/busca" aria-label={t("nav.search", "Buscar")} className="grid h-10 w-10 place-items-center rounded-full bg-white/15 text-white backdrop-blur-md">
               <Search size={18} />
             </Link>
-            {/* Avatar do usuário logado no topo (atalho para o perfil). */}
             {user && (
               <Link
                 to="/perfil"
-                aria-label={t("nav.you", "Você")}
+                aria-label={t("nav.you", "Perfil")}
                 className="grid h-10 w-10 place-items-center overflow-hidden rounded-full bg-white/15 ring-2 ring-white/40 backdrop-blur-md"
               >
-                <img
-                  src={resolveAsset(profile?.avatar_url, avatarFallback)}
-                  alt=""
-                  className="h-full w-full object-cover"
-                />
+                <img src={resolveAsset(profile?.avatar_url, avatarFallback)} alt="" className="h-full w-full object-cover" />
               </Link>
             )}
             <Link
@@ -163,9 +154,6 @@ function Home() {
               className="relative grid h-10 w-10 place-items-center rounded-full bg-white/15 text-white backdrop-blur-md"
             >
               <Bell size={18} className={bellRinging ? "animate-bell-ring" : undefined} />
-              {/* Requirement solicitado pelo usuário: o sino deve mostrar a
-                  quantidade de notificações não lidas, não só um indicador
-                  neutro. Acima de 9 exibe "9+" para não estourar o círculo. */}
               {unreadCount > 0 && (
                 <span className="absolute -right-1 -top-1 grid h-5 min-w-5 place-items-center rounded-full bg-red-500 px-1 text-[10px] font-semibold leading-none text-white">
                   {unreadCount > 9 ? "9+" : unreadCount}
@@ -174,76 +162,25 @@ function Home() {
             </Link>
           </div>
         </div>
-
-        <div className="absolute inset-x-0 bottom-0 z-10 px-5 pb-7 text-white">
-          <p className="mb-2 inline-flex items-center gap-1.5 rounded-full bg-white/15 px-2.5 py-1 text-[11px] font-medium backdrop-blur-md">
-            <Sparkles size={12} />{" "}
+        <div className="px-5 pt-3">
+          <h1 className="font-display text-2xl font-semibold leading-tight">
             {displayName ? t(`home.${greetingKey}Name`, { name: displayName }) : t(`home.${greetingKey}`)}
-          </p>
-          <h1 className="font-display text-[34px] leading-[1.05] font-semibold whitespace-pre-line">
-            {t("home.heroTitle")}
           </h1>
-          <p className="mt-2 max-w-[18rem] text-sm text-white/80">{t("home.heroSubtitle")}</p>
-
-          <Link
-            to="/explorar"
-            className="mt-5 flex items-center gap-3 rounded-2xl bg-white p-3 pl-4 text-foreground shadow-float"
-          >
-            <Search size={18} className="text-muted-foreground" />
-            <span className="flex-1 text-sm text-muted-foreground">{t("home.searchPlaceholder")}</span>
-            <span className="grid h-9 w-9 place-items-center rounded-xl bg-primary text-primary-foreground">
-              <ArrowRight size={16} />
-            </span>
-          </Link>
+          <p className="mt-0.5 text-sm text-white/75">{appContent["home.slogan"] || t("home.slogan")}</p>
         </div>
       </section>
 
-      {/* Quick stats — dados reais do banco */}
-      <section className="mx-5 -mt-6 grid grid-cols-3 gap-2 rounded-2xl bg-card p-3 shadow-card relative z-20">
-        {[
-          { v: destinations.length > 0 ? `${destinations.length}` : "—", l: t("home.stats.destinations") },
-          { v: partners.length > 0 ? `${partners.length}` : "—", l: t("home.stats.partners") },
-          { v: partners.length > 0 ? `${Math.round((partners.filter(p => p.verified).length / partners.length) * 100)}%` : "—", l: t("home.stats.verified") },
-        ].map((s) => (
-          <div key={s.l} className="text-center">
-            <div className="font-display text-lg font-semibold text-primary">{s.v}</div>
-            <div className="text-[11px] text-muted-foreground">{s.l}</div>
-          </div>
-        ))}
-      </section>
-
-
-      {/* Eventos — grid de cards com imagem */}
-      <EventosHomeSection />
-
-      {/* Ranking & Estatísticas — atalho de destaque (Rodada 2, opção A).
-          Só para usuário logado; leva à tela de ranking (abas por tipo). */}
-      {user && (
-        <section className="mt-6 px-5">
-          <Link
-            to="/ranking"
-            className="flex items-center gap-3 overflow-hidden rounded-3xl bg-gradient-forest p-4 text-white shadow-float active:scale-[0.99]"
-          >
-            <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-white/15 backdrop-blur">
-              <Trophy size={22} />
-            </span>
-            <div className="min-w-0 flex-1">
-              <div className="font-display text-lg font-semibold leading-tight">
-                {t("home.rankingTitle", "Ranking & Estatísticas")}
-              </div>
-              <div className="text-xs text-white/80">
-                {t("home.rankingSubtitle", "Veja sua posição por modalidade e período")}
-              </div>
-            </div>
-            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-white/15">
-              <BarChart3 size={18} />
-            </span>
-          </Link>
-        </section>
-      )}
+      {/* O que se usa toda hora fica primeiro. */}
+      <HomeStartActivityCard />
+      <HomeFriendsNow />
+      <HomeNearby destinations={destinations} />
+      <HomeWeek />
 
       {/* Sugestões de amizade (estilo Instagram) */}
       <FriendSuggestionsCarousel />
+
+      {/* Eventos */}
+      <EventosHomeSection />
 
       {/* Loja Virtual — carrossel de ofertas/publicações dos parceiros */}
       <HomeStoreSection />
@@ -318,16 +255,9 @@ function Home() {
         <PartnersCarousel partners={partners} />
       </section>
 
-      {/* Slogan oficial da marca (Req 2.1) — editável pelo admin via
-          app_content ('home.slogan'/'home.ecosystem'); default no i18n. */}
-      <section className="mt-8 mx-5 mb-6 rounded-3xl bg-gradient-forest p-6 text-white shadow-float">
-        <p className="font-display text-2xl leading-tight uppercase tracking-wide whitespace-pre-line">
-          {appContent["home.slogan"] || t("home.slogan")}
-        </p>
-        <p className="mt-3 text-xs uppercase tracking-widest text-white/70">
-          {appContent["home.ecosystem"] || t("brand.ecosystem")}
-        </p>
-      </section>
+      <p className="mx-5 mb-8 mt-8 text-center text-[11px] uppercase tracking-widest text-muted-foreground">
+        {appContent["home.ecosystem"] || t("brand.ecosystem")}
+      </p>
     </div>
   );
 }

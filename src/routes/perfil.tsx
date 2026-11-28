@@ -515,6 +515,13 @@ function Profile() {
       {/* Dê sua opinião — visível para todos os usuários */}
       <div className="mx-5 mt-1">
         <button
+          type="button"
+          onClick={() => window.dispatchEvent(new Event("outvitar:open-onboarding"))}
+          className="mb-2 flex w-full items-center justify-center gap-2 rounded-xl border border-border bg-card py-3 text-sm font-semibold text-foreground active:scale-[0.98] transition-transform"
+        >
+          Rever o guia do app
+        </button>
+        <button
           onClick={() => setFeedbackOpen(true)}
           className="flex w-full items-center justify-between rounded-2xl bg-card p-3 shadow-card"
         >

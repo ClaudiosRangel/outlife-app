@@ -6,6 +6,7 @@ import { fetchMyLegalStatus, fetchMyProfile, getCachedLegalAccepted, touchLastSe
 import { WelcomeSplash } from "@/components/WelcomeSplash";
 import { usePresencePublisher } from "@/hooks/use-presence-publisher";
 import { SosBanner } from "@/components/SosBanner";
+import { OnboardingGuide } from "@/components/OnboardingGuide";
 import { LEGAL_DOC_VERSION } from "@/lib/legal-content";
 import { isPublicPath, resolveAuthRedirect } from "@/lib/auth-guard";
 
@@ -67,14 +68,50 @@ export function useAuthGate() {
   const inApp = !!user && termsAccepted === true && profileComplete === true && !redirectTo;
   const fullName = (profile as { full_name?: string | null } | null | undefined)?.full_name ?? null;
 
-  return { user, blocked, inApp, fullName };
+  const createdAt = (profile as { created_at?: string | null } | null | undefined)?.created_at ?? null;
+  return { user, blocked, inApp, fullName, createdAt };
 }
 
 const WELCOME_KEY = "outvitar:welcome-shown:";
+const ONBOARDING_KEY = "outvitar:onboarding-done:";
+/** Só contas criadas a partir desta data veem o guia automaticamente. */
+const ONBOARDING_SINCE = Date.parse("2026-11-28T00:00:00Z");
+/** Evento para reabrir o guia (botão "Rever o guia" no Perfil). */
+export const OPEN_ONBOARDING_EVENT = "outvitar:open-onboarding";
 
 export function AuthGate({ children }: { children: ReactNode }) {
-  const { user, blocked, inApp, fullName } = useAuthGate();
+  const { user, blocked, inApp, fullName, createdAt } = useAuthGate();
   const [welcomeOpen, setWelcomeOpen] = useState(false);
+  const [onboardingOpen, setOnboardingOpen] = useState(false);
+
+  // Guia de primeiro uso: uma vez por conta nova (no lugar das boas-vindas).
+  useEffect(() => {
+    if (!inApp || !user || !createdAt) return;
+    let done = false;
+    try {
+      done = !!localStorage.getItem(ONBOARDING_KEY + user.id);
+    } catch {
+      done = true;
+    }
+    if (!done && Date.parse(createdAt) >= ONBOARDING_SINCE) setOnboardingOpen(true);
+  }, [inApp, user, createdAt]);
+
+  // "Rever o guia" no Perfil.
+  useEffect(() => {
+    const open = () => setOnboardingOpen(true);
+    window.addEventListener(OPEN_ONBOARDING_EVENT, open);
+    return () => window.removeEventListener(OPEN_ONBOARDING_EVENT, open);
+  }, []);
+
+  const closeOnboarding = () => {
+    setOnboardingOpen(false);
+    setWelcomeOpen(false);
+    try {
+      if (user) localStorage.setItem(ONBOARDING_KEY + user.id, "1");
+    } catch {
+      /* sem armazenamento */
+    }
+  };
 
   // Boas-vindas uma vez por abertura/login (sessionStorage zera ao fechar o app).
   useEffect(() => {
@@ -108,7 +145,8 @@ export function AuthGate({ children }: { children: ReactNode }) {
     <>
       {children}
       {inApp && <SosBanner />}
-      {welcomeOpen && <WelcomeSplash fullName={fullName} onDone={() => setWelcomeOpen(false)} />}
+      {welcomeOpen && !onboardingOpen && <WelcomeSplash fullName={fullName} onDone={() => setWelcomeOpen(false)} />}
+      {onboardingOpen && inApp && <OnboardingGuide onDone={closeOnboarding} />}
     </>
   );
 }
