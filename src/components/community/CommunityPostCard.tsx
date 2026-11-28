@@ -6,6 +6,8 @@ import { SafeImage } from "@/components/SafeImage";
 import { MediaCarousel } from "@/components/community/MediaCarousel";
 import { LikeAvatars } from "@/components/community/LikeAvatars";
 import { ActivityRouteMap } from "@/components/community/ActivityRouteMap";
+import { ReactionBar } from "@/components/community/ReactionBar";
+import type { ReactionKey, ReactionSummary } from "@/lib/engagement";
 import { buildCardMedia } from "@/lib/community-card";
 import { communityCategoryTranslationKey } from "@/lib/community-category-label";
 import { getActivityIcon } from "@/lib/activity-icons";
@@ -91,6 +93,8 @@ export function CommunityPostCard({
   post,
   currentUserId,
   likeAvatars,
+  reactions,
+  onToggleReaction,
   activityMeta,
   onToggleLike,
   onToggleFollow,
@@ -105,6 +109,8 @@ export function CommunityPostCard({
   post: CommunityCardPost;
   currentUserId?: string;
   likeAvatars: PostLikeAvatar[];
+  reactions?: ReactionSummary;
+  onToggleReaction?: (postId: string, key: ReactionKey, on: boolean) => void;
   activityMeta?: ActivityTypeMeta | null;
   onToggleLike: (id: string) => void;
   onToggleFollow: (id: string, authorId: string) => void;
@@ -290,6 +296,10 @@ export function CommunityPostCard({
             <Share2 size={20} />
           </button>
         </div>
+
+        {onToggleReaction && (
+          <ReactionBar summary={reactions} onToggle={(key, on) => onToggleReaction(post.id, key, on)} />
+        )}
 
         {/* Likes com avatares + total (Req 6) */}
         {post.likes > 0 && (

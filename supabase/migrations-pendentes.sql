@@ -1302,3 +1302,5 @@ alter table public.profile_contacts
 -- 62) 20261128110000_suggest-keep-pending.sql (sugestoes mantem pedido enviado) - aplicada 28/11/2026
 
 -- 63) 20261128120000_friend-accept-only-addressee.sql (so destinatario aceita pedido) - aplicada 28/11/2026
+
+-- 64) 20261129100000_engajamento.sql (sequencia semanal, recordes, reacoes, desafio entre amigos) - aplicada 29/11/2026

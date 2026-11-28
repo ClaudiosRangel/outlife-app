@@ -1,6 +1,6 @@
 // Blocos do topo do Início (redesenho aprovado): Começar atividade, Amigos
 // agora, Perto de você e Sua semana. O que se usa toda hora fica primeiro.
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
@@ -13,6 +13,7 @@ import { getPreferredActivity } from "@/lib/preferred-activity";
 import { haversineMeters } from "@/lib/haversine";
 import { useDevicePosition } from "@/hooks/use-device-position";
 import { useAuth } from "@/hooks/use-auth";
+import { fetchFriendsChallenge, fetchMyWeekStreak } from "@/lib/engagement";
 
 const ICON_BY_CODE: Record<string, string> = {
   corrida: "run", caminhada: "walk", trilha: "trail", pedalada: "bike", natacao: "swim",
@@ -209,6 +210,11 @@ export function HomeWeek() {
       return { count: rows.length, km: rows.reduce((s, r) => s + Number(r.distance_meters ?? 0), 0) / 1000 };
     },
   });
+  const { data: streak } = useQuery({
+    queryKey: ["my-week-streak"],
+    queryFn: fetchMyWeekStreak,
+    enabled: !!user,
+  });
   if (!user) return null;
   const count = data?.count ?? 0;
   const km = data?.km ?? 0;
@@ -228,6 +234,100 @@ export function HomeWeek() {
         </span>
         <span className="shrink-0 text-sm font-semibold text-primary">Ranking</span>
       </Link>
+      {streak && streak.weeks > 0 && (
+        <div
+          className={`mt-2 flex items-center gap-2 rounded-2xl px-4 py-3 text-sm ${
+            streak.at_risk ? "bg-amber-50 text-amber-800 dark:bg-amber-950/30 dark:text-amber-300" : "bg-orange-50 text-orange-800 dark:bg-orange-950/30 dark:text-orange-300"
+          }`}
+        >
+          <span className="text-xl">🔥</span>
+          <span className="min-w-0 flex-1">
+            <span className="font-bold">
+              {streak.weeks === 1 ? "1 semana ativa" : `${streak.weeks} semanas seguidas`}
+            </span>
+            {streak.at_risk && (
+              <span className="block text-xs">Faça 1 atividade até domingo para não perder sua sequência.</span>
+            )}
+          </span>
+        </div>
+      )}
+    </section>
+  );
+}
+
+/** Desafio da semana entre amigos: placar de km (segunda a domingo). */
+export function HomeFriendsChallenge() {
+  const { user } = useAuth();
+  const [expanded, setExpanded] = useState(false);
+  const { data: rows = [] } = useQuery({
+    queryKey: ["friends-challenge", 0, user?.id],
+    queryFn: () => fetchFriendsChallenge(0),
+    enabled: !!user,
+    refetchInterval: 60_000,
+  });
+  const { data: lastWeek = [] } = useQuery({
+    queryKey: ["friends-challenge", -1, user?.id],
+    queryFn: () => fetchFriendsChallenge(-1),
+    enabled: !!user,
+    staleTime: 60 * 60_000,
+  });
+  if (!user || rows.length < 2) return null; // precisa de pelo menos 1 amigo
+
+  const me = rows.find((r) => r.is_me);
+  const leader = rows[0];
+  const champion = lastWeek[0] && lastWeek[0].km > 0 ? lastWeek[0] : null;
+  const shown = expanded ? rows : rows.slice(0, 5);
+  const medal = (p: number) => (p === 1 ? "🥇" : p === 2 ? "🥈" : p === 3 ? "🥉" : `${p}º`);
+  const firstName = (n: string | null, u: string | null) => (n ?? u ?? "Aventureiro").split(" ")[0];
+  const daysLeft = 7 - ((new Date().getDay() + 6) % 7) - 1;
+
+  let headline = "Ninguém pontuou ainda. Saia na frente!";
+  if (me && leader && leader.km > 0) {
+    if (me.place === 1) headline = "Você está em 1º lugar! 🎉";
+    else {
+      const diff = Math.max(0, leader.km - me.km);
+      headline = `Você está em ${me.place}º. Faltam ${diff.toFixed(1).replace(".", ",")} km para o 1º lugar.`;
+    }
+  }
+
+  return (
+    <section className="mx-5 mt-6 rounded-3xl bg-card p-4 shadow-card">
+      <div className="flex items-center justify-between">
+        <h2 className="font-display text-lg font-semibold">⚔️ Desafio da semana</h2>
+        <span className="text-xs text-muted-foreground">
+          {daysLeft <= 0 ? "termina hoje" : `termina em ${daysLeft} ${daysLeft === 1 ? "dia" : "dias"}`}
+        </span>
+      </div>
+      <p className="mt-1 text-sm font-medium">{headline}</p>
+      <ol className="mt-3 space-y-1.5">
+        {shown.map((r) => (
+          <li
+            key={r.user_id}
+            className={`flex items-center gap-3 rounded-xl px-2 py-1.5 ${r.is_me ? "bg-primary/10" : ""}`}
+          >
+            <span className="w-7 text-center text-sm font-bold">{medal(r.place)}</span>
+            <img src={resolveAsset(r.avatar_url, avatarFallback)} alt="" className="h-8 w-8 rounded-full object-cover" />
+            <span className="min-w-0 flex-1 truncate text-sm font-semibold">
+              {r.is_me ? "Você" : firstName(r.full_name, r.username)}
+            </span>
+            <span className="text-sm font-bold tabular-nums">{r.km.toFixed(1).replace(".", ",")} km</span>
+          </li>
+        ))}
+      </ol>
+      {rows.length > 5 && (
+        <button type="button" onClick={() => setExpanded(!expanded)} className="mt-2 w-full text-center text-sm font-semibold text-primary">
+          {expanded ? "Ver menos" : `Ver todos (${rows.length})`}
+        </button>
+      )}
+      {champion && (
+        <p className="mt-3 border-t border-border pt-3 text-xs text-muted-foreground">
+          🏆 Campeão da semana passada:{" "}
+          <span className="font-semibold text-foreground">
+            {champion.is_me ? "você" : firstName(champion.full_name, champion.username)}
+          </span>{" "}
+          ({champion.km.toFixed(1).replace(".", ",")} km)
+        </p>
+      )}
     </section>
   );
 }

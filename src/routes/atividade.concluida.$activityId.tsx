@@ -19,6 +19,7 @@ import { computeByMetricForm, type MetricForm } from "@/lib/metric-forms";
 import { generateActivityStory } from "@/lib/story-generator";
 import { shareContent } from "@/lib/share";
 import { toast } from "sonner";
+import { fetchActivityPersonalRecords, fetchMyWeekStreak, recordBadges } from "@/lib/engagement";
 
 export const Route = createFileRoute("/atividade/concluida/$activityId")({
   component: AtividadeConcluida,
@@ -71,6 +72,14 @@ function AtividadeConcluida() {
     queryKey: ["my-activity-streak"],
     queryFn: fetchMyActivityStreak,
   });
+  const { data: weekStreak } = useQuery({
+    queryKey: ["my-week-streak"],
+    queryFn: fetchMyWeekStreak,
+  });
+  const { data: records } = useQuery({
+    queryKey: ["activity-records", activityId],
+    queryFn: () => fetchActivityPersonalRecords(activityId),
+  });
 
   const catalogType = (activityTypes ?? []).find((tp) => tp.code === activity?.activity_type);
   const metricForm: MetricForm = (catalogType?.metric_form as MetricForm) ?? "speed_elevation";
@@ -85,6 +94,7 @@ function AtividadeConcluida() {
     durationSeconds: activity?.duration_seconds ?? 0,
   });
 
+  const badges = recordBadges(records, activityName);
   const elev = activity?.elevation_gain;
   const elevLabel =
     typeof elev === "number" && Number.isFinite(elev) && elev > 0 ? `${Math.round(elev)}m` : "—";
@@ -134,7 +144,7 @@ function AtividadeConcluida() {
 
       {/* Confete */}
       <div className="pointer-events-none absolute inset-0 overflow-hidden">
-        {CONFETTI.map((c, i) => (
+        {(badges.length > 0 ? [...CONFETTI, ...CONFETTI.map((c) => ({ ...c, left: (c.left + 50) % 100, delay: c.delay + 0.4 }))] : CONFETTI).map((c, i) => (
           <span
             key={i}
             className="absolute top-[-10%] block rounded-sm"
@@ -150,6 +160,10 @@ function AtividadeConcluida() {
       </div>
 
       <style>{`
+        @keyframes ov-record-pop {
+          0% { transform: scale(0.3); opacity: 0; }
+          100% { transform: scale(1); opacity: 1; }
+        }
         @keyframes ov-confetti {
           0% { transform: translateY(0) rotate(0deg); opacity: 1; }
           100% { transform: translateY(115vh) rotate(720deg); opacity: 0.9; }
@@ -168,8 +182,33 @@ function AtividadeConcluida() {
             <p className="mt-1 text-sm font-semibold uppercase tracking-widest text-white/70">{activityName}</p>
           )}
 
+          {/* Recordes pessoais desta atividade */}
+          {badges.length > 0 && (
+            <div className="mt-5 flex flex-wrap justify-center gap-2">
+              {badges.map((b) => (
+                <span
+                  key={b}
+                  className="inline-flex items-center gap-1.5 rounded-full bg-[#facc15] px-3 py-1.5 text-sm font-bold text-[#1F3D2B] shadow-lg"
+                  style={{ animation: "ov-record-pop 0.6s cubic-bezier(.2,1.6,.4,1) both" }}
+                >
+                  🏆 {b}
+                </span>
+              ))}
+            </div>
+          )}
+
+          {/* Sequência de semanas ativas */}
+          {weekStreak && weekStreak.weeks > 0 && (
+            <div className="mt-3 inline-flex items-center gap-2 rounded-full bg-white/15 px-4 py-2 backdrop-blur">
+              <span className="text-lg">🔥</span>
+              <span className="text-sm font-semibold">
+                {weekStreak.weeks === 1 ? "1 semana ativa" : `${weekStreak.weeks} semanas seguidas`}
+              </span>
+            </div>
+          )}
+
           {/* Streak */}
-          {streak > 0 && (
+          {streak > 1 && (
             <div className="mt-5 inline-flex items-center gap-2 rounded-full bg-white/15 px-4 py-2 backdrop-blur">
               <Flame size={18} className="text-[#f97316]" />
               <span className="text-sm font-semibold">

@@ -15,6 +15,19 @@
 > 5. **SOS**: botão no mapa com confirmação → RPC `set_sos` (força 'amigos') + `notify_friends_sos` (notificação 'sos' + push). Marcador vermelho pulsante, faixa vermelha em todas as telas; só o dono desliga. Migration `20261122100000_presence-sos.sql` aplicada 2× + reload (item 57).
 > **Limite:** presença só com app aberto (em 2º plano só durante atividade gravada). **FALTA:** push na main e teste no aparelho com dois amigos.
 
+> **🔥 ENGAJAMENTO (28/11/2026, APK 20:40) — migration 20261129100000_engajamento.sql (item 64):**
+> 1. **Comemoração com recordes:** tela de atividade concluída mostra selos 🏆 (primeira vez na modalidade, maior
+>    distância, maior subida, mais rápida, mais tempo em movimento) via RPC `activity_personal_records`; confete dobra.
+> 2. **Sequência de semanas ativas 🔥** (RPC `my_week_streak`, semana seg–dom BRT): na comemoração e no Início
+>    ("Sua semana"), com aviso "Faça 1 atividade até domingo" quando a semana atual ainda não tem atividade.
+> 3. **Reações** 🔥 💪 👏 ⛰️ nas publicações (tabela `post_reactions`, RLS só a própria; RPC `post_reaction_summary`
+>    em lote; notificação + push 'post_reaction' ao autor). `ReactionBar` no card da Comunidade, otimista.
+> 4. **Desafio da semana entre amigos** (RPC `friends_week_challenge`): placar de km no Início, posição, quanto falta
+>    para o 1º e campeão da semana passada. Só aparece com pelo menos 1 amigo.
+> **Guia do app:** agora para todos, 1× por abertura, até marcar "Não mostrar mais" (chave no Perfil).
+> **Não feito (exige rotina agendada no servidor):** lembrete push de domingo para não perder a sequência e push
+> automático ao campeão da semana.
+
 > **🧭 APP MAIS INTUITIVO + SEGUIR CORRIGIDO + OFFLINE (24–28/11/2026, APK 28/11 19:21):**
 > 1. **Glossário:** um nome por coisa — Seguir / Aguardando resposta / Amigos / Seguindo / Gravar / Começar
 >    atividade / Destinos / Parceiros / Perfil (barra de baixo "Você" → "Perfil").

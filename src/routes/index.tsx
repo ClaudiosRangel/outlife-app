@@ -11,7 +11,7 @@ import { Stars } from "@/components/Stars";
 import { fetchAppContent, fetchDestinations, fetchMyProfile, fetchPartners, fetchUnreadNotificationCount, fetchCommunityCampaigns, resolveAsset, type Destination } from "@/lib/api";
 import CampaignCarousel from "@/components/CampaignCarousel";
 import { FriendSuggestionsCarousel } from "@/components/FriendSuggestionsCarousel";
-import { HomeFriendsNow, HomeNearby, HomeStartActivityCard, HomeWeek } from "@/components/home/HomeQuickSections";
+import { HomeFriendsChallenge, HomeFriendsNow, HomeNearby, HomeStartActivityCard, HomeWeek } from "@/components/home/HomeQuickSections";
 import { useAuth } from "@/hooks/use-auth";
 import { playNotificationSound } from "@/lib/notification-sound";
 import { supabase } from "@/integrations/supabase/client";
@@ -175,6 +175,7 @@ function Home() {
       <HomeFriendsNow />
       <HomeNearby destinations={destinations} />
       <HomeWeek />
+      <HomeFriendsChallenge />
 
       {/* Sugestões de amizade (estilo Instagram) */}
       <FriendSuggestionsCarousel />

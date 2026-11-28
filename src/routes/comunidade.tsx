@@ -63,6 +63,7 @@ import {
   type PostComment,
   type CommunityPostCategory,
 } from "@/lib/api";
+import { fetchReactionSummary, toggleReaction, type ReactionKey, type ReactionSummary } from "@/lib/engagement";
 import CampaignCarousel from "@/components/CampaignCarousel";
 import {
   CommunityPostCard,
@@ -261,6 +262,33 @@ function Community() {
   // A chave depende dos ids + total de likes para revalidar quando muda.
   const visiblePostIds = visiblePosts.map((p) => p.id);
   const likeAvatarsKey = visiblePosts.map((p) => `${p.id}:${p.likes}`).join(",");
+  // Reações (🔥 💪 👏 ⛰️) em lote, com atualização otimista ao tocar.
+  const { data: reactionsMap = {} } = useQuery({
+    queryKey: ["post-reactions", visiblePostIds.join(",")],
+    queryFn: () => fetchReactionSummary(visiblePostIds),
+    enabled: visiblePostIds.length > 0,
+    refetchInterval: 30_000,
+  });
+  const [reactionOverrides, setReactionOverrides] = useState<Record<string, ReactionSummary>>({});
+  const handleToggleReaction = (postId: string, key: ReactionKey, on: boolean) => {
+    const current = reactionOverrides[postId] ?? reactionsMap[postId] ?? {};
+    const prev = current[key] ?? { total: 0, mine: false };
+    const next: ReactionSummary = {
+      ...current,
+      [key]: { total: Math.max(0, prev.total + (on ? 1 : -1)), mine: on },
+    };
+    setReactionOverrides((o) => ({ ...o, [postId]: next }));
+    toggleReaction(postId, key, on)
+      .then(() => queryClient.invalidateQueries({ queryKey: ["post-reactions"] }))
+      .then(() => setReactionOverrides((o) => {
+        const { [postId]: _drop, ...rest } = o;
+        return rest;
+      }))
+      .catch((e: Error) => {
+        setReactionOverrides((o) => ({ ...o, [postId]: current }));
+        toast.error(e.message || "Não foi possível reagir.");
+      });
+  };
   const { data: likeAvatarsMap = {} } = useQuery({
     queryKey: ["post-like-avatars", likeAvatarsKey],
     queryFn: () => fetchPostLikeAvatars(visiblePostIds, 3),
@@ -699,6 +727,8 @@ function Community() {
                 }}
                 currentUserId={user?.id}
                 likeAvatars={likeAvatarsMap[p.id] ?? []}
+                reactions={reactionOverrides[p.id] ?? reactionsMap[p.id]}
+                onToggleReaction={user ? handleToggleReaction : undefined}
                 activityMeta={
                   p.activity?.activityType
                     ? activityMetaByType.get(p.activity.activityType) ?? null

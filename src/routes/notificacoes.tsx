@@ -101,6 +101,7 @@ function NotificationsScreen() {
         if (n.type === "friend_request") return (n.payload as { requesterId?: string }).requesterId;
         if (n.type === "post_like") return (n.payload as { likerId?: string }).likerId;
         if (n.type === "friend_accepted") return (n.payload as { accepterId?: string }).accepterId;
+        if (n.type === "post_reaction") return (n.payload as { reactorId?: string }).reactorId;
         if (n.type === "activity_completed") return (n.payload as { authorId?: string }).authorId;
         return undefined;
       })
@@ -223,6 +224,36 @@ function NotificationsScreen() {
             </div>
           ) : null}
         </div>
+      );
+    }
+
+    if (n.type === "post_reaction") {
+      const { reactorId, emoji } = n.payload as { reactorId?: string; emoji?: string };
+      const reactor = reactorId ? profilesById[reactorId] : undefined;
+      const icon = emoji === "fire" ? "🔥" : emoji === "strong" ? "💪" : emoji === "clap" ? "👏" : emoji === "mountain" ? "⛰️" : "👍";
+      return (
+        <Link key={n.id} to="/comunidade" className={cardClassName}>
+          <span className="relative">
+            <img
+              src={resolveAsset(reactor?.avatar_url, avatarFallback)}
+              alt={reactor?.full_name || ""}
+              className="h-10 w-10 rounded-full object-cover"
+              width={80}
+              height={80}
+            />
+            <span className="absolute -bottom-1 -right-1 text-base leading-none">{icon}</span>
+          </span>
+          <div className="min-w-0 flex-1">
+            <div className="text-sm">
+              <span className="font-semibold">{reactor?.full_name || t("profile.title")}</span>{" "}
+              {t("notifications.postReactionText", "reagiu à sua publicação")} {icon}
+            </div>
+            <div className="mt-0.5 text-xs text-muted-foreground">
+              {new Date(n.created_at).toLocaleString("pt-BR")}
+            </div>
+          </div>
+          {!n.is_read && <span className="h-2 w-2 shrink-0 rounded-full bg-primary" />}
+        </Link>
       );
     }
 

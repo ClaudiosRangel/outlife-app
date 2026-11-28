@@ -99,6 +99,7 @@ function getNotificationContent(type: string): { title: string; body: string } {
     case "friend_request": return { title: "OutVitar", body: "Você recebeu um pedido para seguir. Toque para responder." };
     case "friend_accepted": return { title: "OutVitar", body: "Seu pedido foi aceito! Agora vocês são amigos." };
     case "post_like": return { title: "OutVitar", body: "Alguém curtiu sua publicação!" };
+    case "post_reaction": return { title: "OutVitar", body: "Alguém reagiu à sua publicação 🔥" };
     case "activity_completed": return { title: "OutVitar", body: "Um amigo concluiu uma atividade!" };
     case "partner_lead": return { title: "OutVitar", body: "Alguém demonstrou interesse no seu perfil!" };
     case "review_received": return { title: "OutVitar", body: "Você recebeu uma nova avaliação!" };
