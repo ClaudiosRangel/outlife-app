@@ -1304,3 +1304,5 @@ alter table public.profile_contacts
 -- 63) 20261128120000_friend-accept-only-addressee.sql (so destinatario aceita pedido) - aplicada 28/11/2026
 
 -- 64) 20261129100000_engajamento.sql (sequencia semanal, recordes, reacoes, desafio entre amigos) - aplicada 29/11/2026
+
+-- 65) 20261129110000_fix-reactions-embed.sql (FK post_reactions.user_id -> auth.users; corrige feed PGRST201) - aplicada 29/11/2026

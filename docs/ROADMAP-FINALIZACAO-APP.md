@@ -25,6 +25,9 @@
 > 4. **Desafio da semana entre amigos** (RPC `friends_week_challenge`): placar de km no Início, posição, quanto falta
 >    para o 1º e campeão da semana passada. Só aparece com pelo menos 1 amigo.
 > **Guia do app:** agora para todos, 1× por abertura, até marcar "Não mostrar mais" (chave no Perfil).
+> **🐛 Corrigido (29/11):** o feed da Comunidade ficou vazio porque a FK post_reactions.user_id -> profiles criou
+> 2º caminho community_posts<->profiles (PGRST201 no embed author:profiles). FK passou para auth.users (item 65).
+> REGRA: tabela que liga community_posts a profiles NÃO pode ter FK para profiles.
 > **Não feito (exige rotina agendada no servidor):** lembrete push de domingo para não perder a sequência e push
 > automático ao campeão da semana.
 
