@@ -971,7 +971,11 @@
       "discarded": "Atividade descartada.",
       "tooShort": "Trajeto muito curto para salvar.",
       "trackingStartError": "Não foi possível começar a gravação. Verifique a permissão de localização e tente novamente."
-    }
+    },
+    "trackPhoto": "Foto do percurso",
+    "trackPhotoNoGps": "Aguardando o GPS para marcar o local da foto.",
+    "trackPhotoSaved": "Foto salva no percurso.",
+    "trackPhotosTitle": "Fotos do percurso"
   },
   "checklist": {
     "title": "Checklists outdoor",

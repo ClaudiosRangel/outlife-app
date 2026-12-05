@@ -65,6 +65,10 @@ function ActivityDetailPage() {
 
   const coords =
     activity?.route_geojson?.coordinates?.map((c) => ({ lat: c[1], lng: c[0] })) ?? [];
+  const trackPhotos = (activity?.photos ?? []).filter(
+    (p) => p && typeof p.url === "string" && Number.isFinite(p.lat) && Number.isFinite(p.lng),
+  );
+  const [photoViewer, setPhotoViewer] = useState<string | null>(null);
 
   // Requirement 6.2/6.4: exibe o Activity_Map_Snapshot persistido quando
   // disponível e carregável, junto com métricas/descrição/foto; quando
@@ -294,6 +298,7 @@ function ActivityDetailPage() {
         activityName,
         extraMetrics: extra,
         videoSeconds: 12,
+        photos: trackPhotos,
         onProgress: setVideoProgress,
       });
       const ext = blob.type.includes("mp4") ? "mp4" : "webm";
@@ -435,6 +440,37 @@ function ActivityDetailPage() {
             onError={() => setMapSnapshotLoadFailed(true)}
           />
         </div>
+      )}
+
+      {/* Fotos tiradas durante a gravação (na ordem do percurso). */}
+      {trackPhotos.length > 0 && (
+        <div className="mx-5 mt-4">
+          <div className="mb-2 text-[11px] font-semibold uppercase tracking-widest text-muted-foreground">
+            {t("activity.trackPhotosTitle", { defaultValue: "Fotos do percurso" })} ({trackPhotos.length})
+          </div>
+          <div className="flex gap-2 overflow-x-auto pb-1">
+            {trackPhotos.map((p) => (
+              <button
+                key={p.url}
+                type="button"
+                onClick={() => setPhotoViewer(p.url)}
+                className="h-24 w-24 shrink-0 overflow-hidden rounded-xl bg-secondary shadow-card active:scale-95"
+              >
+                <img src={p.url} alt="" loading="lazy" className="h-full w-full object-cover" />
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+      {photoViewer && (
+        <button
+          type="button"
+          aria-label={t("common.close", { defaultValue: "Fechar" })}
+          onClick={() => setPhotoViewer(null)}
+          className="fixed inset-0 z-[100] grid place-items-center bg-black/90 p-4"
+        >
+          <img src={photoViewer} alt="" className="max-h-full max-w-full rounded-xl object-contain" />
+        </button>
       )}
 
       {/* Ponto 2: o dono pode trocar/definir a imagem da atividade. */}

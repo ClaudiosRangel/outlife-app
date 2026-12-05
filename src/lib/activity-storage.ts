@@ -1,6 +1,7 @@
 import localforage from "localforage";
 import type { TrackPoint, TrackerStatus } from "@/hooks/use-activity-tracker";
 import { finishActivity, startActivity, uploadActivityMapSnapshot, type ActivityType } from "@/lib/api";
+import { rekeyTrackPhotos, retryPendingRemotePhotos, uploadTrackPhotos } from "@/lib/activity-photos";
 
 const activeStore = localforage.createInstance({
   name: "outlife",
@@ -204,6 +205,7 @@ export async function flushQueue(): Promise<{ synced: number; failed: number }> 
   if (typeof navigator !== "undefined" && navigator.onLine === false) {
     return { synced: 0, failed: 0 };
   }
+  await retryPendingRemotePhotos().catch(() => {});
   const items = await listQueued();
   let synced = 0;
   let failed = 0;
@@ -248,6 +250,13 @@ export async function flushQueue(): Promise<{ synced: number; failed: number }> 
       );
       await removeFromQueue(item.localId);
       synced += 1;
+      // Fotos do percurso guardadas com o id da fila: sobem agora. Se falhar,
+      // passam a seguir o id do servidor e sobem na próxima sincronização.
+      try {
+        await uploadTrackPhotos(remoteId!, item.localId);
+      } catch {
+        await rekeyTrackPhotos(item.localId, `remote:${remoteId}`).catch(() => {});
+      }
     } catch (e) {
       failed += 1;
       await queueStore.setItem(item.localId, {

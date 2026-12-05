@@ -971,7 +971,11 @@
       "discarded": "Activity discarded.",
       "tooShort": "Route too short to save.",
       "trackingStartError": "Couldn't start tracking. Check location permission and try again."
-    }
+    },
+    "trackPhoto": "Route photo",
+    "trackPhotoNoGps": "Waiting for GPS to mark the photo location.",
+    "trackPhotoSaved": "Photo saved on the route.",
+    "trackPhotosTitle": "Route photos"
   },
   "checklist": {
     "title": "Outdoor checklists",

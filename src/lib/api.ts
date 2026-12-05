@@ -829,6 +829,8 @@ export async function fetchReviewsByPartner(partnerId: string): Promise<ReviewIt
 export type ActivityType = "caminhada" | "pedalada" | "trilha" | "outro";
 
 export type UserActivity = {
+  /** Fotos tiradas durante a gravação, presas a um ponto do trajeto. */
+  photos?: { url: string; lat: number; lng: number; ts: number }[] | null;
   id: string;
   user_id: string;
   destination_id: string | null;

@@ -1310,3 +1310,5 @@ alter table public.profile_contacts
 -- 66) 20261130100000_fuso-do-usuario.sql (semana/sequencia/desafio no fuso do aparelho) - aplicada 30/11/2026
 
 -- 67) 20261130110000_post-multimidia.sql (community_posts.media: varias fotos/videos) - aplicada 30/11/2026
+
+-- 68) 20261130120000_fotos-do-percurso.sql (user_activities.photos com ponto do trajeto) - aplicada 30/11/2026

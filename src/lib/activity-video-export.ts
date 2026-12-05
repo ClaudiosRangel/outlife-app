@@ -26,7 +26,69 @@ export type VideoExportInput = {
   videoSeconds?: number;
   /** Progresso 0..1 durante a geração (para UI). */
   onProgress?: (p: number) => void;
+  /** Fotos tiradas no percurso: aparecem quando o replay passa pelo ponto. */
+  photos?: { url: string; lat: number; lng: number }[];
 };
+
+const MAX_VIDEO_PHOTOS = 8;
+const PHOTO_SECONDS = 1.6;
+
+/** Baixa a foto como blob (URL local) para nunca "contaminar" o canvas. */
+async function loadPhoto(url: string): Promise<HTMLImageElement | null> {
+  try {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 8000);
+    const res = await fetch(url, { signal: ctrl.signal });
+    clearTimeout(timer);
+    if (!res.ok) return null;
+    const objUrl = URL.createObjectURL(await res.blob());
+    return await new Promise((resolve) => {
+      const img = new Image();
+      img.onload = () => resolve(img);
+      img.onerror = () => resolve(null);
+      img.src = objUrl;
+    });
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Linha do tempo do vídeo com pausas nas fotos (função pura). Para cada frame
+ * diz o progresso do trajeto e, se for o caso, qual foto está em destaque e
+ * em que ponto da animação dela (0..1).
+ */
+export function videoTimelineAt(
+  frame: number,
+  animFrames: number,
+  photoProgress: number[],
+  photoFrames: number,
+): { progress: number; photo: number | null; t: number } {
+  for (let i = 0; i < photoProgress.length; i++) {
+    const start = Math.round(photoProgress[i] * animFrames) + i * photoFrames;
+    if (frame < start) break;
+    if (frame < start + photoFrames) {
+      return { progress: photoProgress[i], photo: i, t: (frame - start) / photoFrames };
+    }
+  }
+  let passed = 0;
+  for (let i = 0; i < photoProgress.length; i++) {
+    const start = Math.round(photoProgress[i] * animFrames) + i * photoFrames;
+    if (frame >= start + photoFrames) passed++;
+  }
+  const routeFrame = frame - passed * photoFrames;
+  return { progress: Math.min(1, Math.max(0, routeFrame / animFrames)), photo: null, t: 0 };
+}
+
+function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
 
 const W = 1080;
 const H = 1920;
@@ -100,8 +162,8 @@ export function generateActivityVideo(input: VideoExportInput): Promise<Blob> {
       reject(new Error("Trajeto insuficiente para gerar vídeo."));
       return;
     }
-    const mimeType = pickVideoMimeType();
-    if (mimeType == null || typeof MediaRecorder === "undefined") {
+    const maybeMime = pickVideoMimeType();
+    if (maybeMime == null || typeof MediaRecorder === "undefined") {
       reject(new Error("Gravação de vídeo não suportada neste dispositivo."));
       return;
     }
@@ -109,11 +171,13 @@ export function generateActivityVideo(input: VideoExportInput): Promise<Blob> {
     const canvas = document.createElement("canvas");
     canvas.width = W;
     canvas.height = H;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) {
+    const maybeCtx = canvas.getContext("2d");
+    if (!maybeCtx) {
       reject(new Error("Contexto 2D indisponível."));
       return;
     }
+    const ctx: CanvasRenderingContext2D = maybeCtx;
+    const mimeType: string = maybeMime;
 
     // Fundo do MAPA (satélite) desenhado UMA vez num canvas offscreen — idêntico
     // ao "Assistir percurso". A cada frame copiamos esse fundo e desenhamos o
@@ -140,7 +204,30 @@ export function generateActivityVideo(input: VideoExportInput): Promise<Blob> {
 
     // A geração começa DEPOIS que o mapa de fundo terminou de baixar/desenhar.
     // `padding` reserva espaço superior/inferior para as métricas.
-    drawMapBackground(bgCtx, path, W, H, "satellite", 90)
+    // Fotos do percurso: ordenadas pela posição no trajeto (ponto mais
+    // próximo), no máximo MAX_VIDEO_PHOTOS. As que não baixam são ignoradas.
+    type VideoPhoto = { img: HTMLImageElement; progress: number; lat: number; lng: number };
+    const photosReady: Promise<VideoPhoto[]> = Promise.all(
+      (input.photos ?? []).slice(0, 30).map(async (ph) => {
+        let best = 0;
+        let bestD = Infinity;
+        for (let i = 0; i < path.length; i++) {
+          const d = haversineMeters(path[i], ph);
+          if (d < bestD) { bestD = d; best = i; }
+        }
+        const img = await loadPhoto(ph.url);
+        return img ? { img, progress: best / (path.length - 1), lat: ph.lat, lng: ph.lng } : null;
+      }),
+    )
+      .then((list) =>
+        list
+          .filter((x): x is VideoPhoto => x != null)
+          .sort((a, b) => a.progress - b.progress)
+          .slice(0, MAX_VIDEO_PHOTOS),
+      )
+      .catch(() => []);
+
+    const bgReady: Promise<MapProjector> = drawMapBackground(bgCtx, path, W, H, "satellite", 90)
       .then((projector) => {
         // GARANTIA CRÍTICA: se, apesar de tudo, o canvas de fundo taintou
         // (o MediaRecorder produziria um vídeo VAZIO), descartamos o mapa e
@@ -148,15 +235,20 @@ export function generateActivityVideo(input: VideoExportInput): Promise<Blob> {
         if (isCanvasTainted(bgCanvas)) {
           bgCtx.clearRect(0, 0, W, H);
           drawNeutralBackground(bgCtx);
-          startRecording(fallbackProjector());
-        } else {
-          startRecording(projector);
+          return fallbackProjector();
         }
+        return projector;
       })
       .catch(() => {
         drawNeutralBackground(bgCtx);
-        startRecording(fallbackProjector());
+        return fallbackProjector();
       });
+
+    let videoPhotos: VideoPhoto[] = [];
+    Promise.all([bgReady, photosReady]).then(([projector, photos]) => {
+      videoPhotos = photos;
+      startRecording(projector);
+    });
 
     // Fundo neutro (gradiente escuro) para quando o mapa não puder ser usado.
     function drawNeutralBackground(c: CanvasRenderingContext2D) {
@@ -212,7 +304,7 @@ export function generateActivityVideo(input: VideoExportInput): Promise<Blob> {
         blob.size === 0 ? reject(new Error("Vídeo vazio.")) : resolve(blob);
       };
 
-    const drawFrame = (progress: number) => {
+    const drawFrame = (progress: number, activePhoto: { index: number; t: number } | null = null) => {
       // Fundo = mapa satélite (offscreen) + leve escurecimento no topo/base
       // para legibilidade das métricas.
       ctx.drawImage(bgCanvas, 0, 0);
@@ -313,6 +405,47 @@ export function generateActivityVideo(input: VideoExportInput): Promise<Blob> {
       ctx.fillStyle = ACCENT;
       ctx.beginPath(); ctx.arc(cur.x, cur.y, 9, 0, Math.PI * 2); ctx.fill();
 
+      // Marcadores das fotos no trajeto (branco com borda laranja).
+      videoPhotos.forEach((ph, i) => {
+        const q = projector.project(ph.lat, ph.lng);
+        const active = activePhoto?.index === i;
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath(); ctx.arc(q.x, q.y, active ? 20 : 13, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = ACCENT;
+        ctx.lineWidth = 5;
+        ctx.stroke();
+      });
+
+      // Foto em destaque: cartão arredondado com entrada/saída suave.
+      if (activePhoto) {
+        const ph = videoPhotos[activePhoto.index];
+        const t = activePhoto.t;
+        const alpha = t < 0.15 ? t / 0.15 : t > 0.85 ? (1 - t) / 0.15 : 1;
+        const scale = 0.9 + 0.1 * Math.min(1, t / 0.15);
+        const maxW = 860;
+        const maxH = 1000;
+        const ratio = ph.img.naturalWidth / Math.max(1, ph.img.naturalHeight);
+        let cw = maxW;
+        let ch = cw / ratio;
+        if (ch > maxH) { ch = maxH; cw = ch * ratio; }
+        cw *= scale;
+        ch *= scale;
+        const x = (W - cw) / 2;
+        const y = 420 + (maxH - ch) / 2;
+        const r = 36;
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
+        ctx.shadowColor = "rgba(0,0,0,0.55)";
+        ctx.shadowBlur = 40;
+        ctx.fillStyle = "#ffffff";
+        roundRect(ctx, x - 12, y - 12, cw + 24, ch + 24, r + 8);
+        ctx.fill();
+        ctx.shadowBlur = 0;
+        roundRect(ctx, x, y, cw, ch, r);
+        ctx.clip();
+        ctx.drawImage(ph.img, x, y, cw, ch);
+        ctx.restore();
+      }
     };
 
     // Desenha o 1º frame antes de iniciar (garante conteúdo no stream).
@@ -336,12 +469,15 @@ export function generateActivityVideo(input: VideoExportInput): Promise<Blob> {
     // + HOLD_FRAMES no fim: segura o percurso COMPLETO por ~1,5s antes de parar.
     const HOLD_FRAMES = Math.round(1.5 * FPS);
     const animFrames = totalFrames; // frames até progress=1
-    const grandTotal = animFrames + HOLD_FRAMES;
+    const PHOTO_FRAMES = Math.round(PHOTO_SECONDS * FPS);
+    const photoProgress = videoPhotos.map((p) => p.progress);
+    const grandTotal = animFrames + photoProgress.length * PHOTO_FRAMES + HOLD_FRAMES;
 
     const loop = () => {
-      // progress 0..1 ao longo de animFrames; depois fica em 1 (hold).
-      const progress = Math.min(1, frame / animFrames);
-      drawFrame(progress);
+      // progress 0..1 ao longo do trajeto, parando em cada foto; depois
+      // fica em 1 (hold).
+      const st = videoTimelineAt(frame, animFrames, photoProgress, PHOTO_FRAMES);
+      drawFrame(st.progress, st.photo != null ? { index: st.photo, t: st.t } : null);
       input.onProgress?.(Math.min(1, frame / grandTotal));
       frame++;
       if (frame > grandTotal) {

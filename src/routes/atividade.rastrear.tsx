@@ -41,6 +41,14 @@ import {
 } from "@/components/ui/sheet";
 import { Label } from "@/components/ui/label";
 import { enqueueActivity } from "@/lib/activity-storage";
+import {
+  addTrackPhoto,
+  countTrackPhotos,
+  discardTrackPhotos,
+  rekeyTrackPhotos,
+  uploadTrackPhotos,
+  CURRENT_KEY,
+} from "@/lib/activity-photos";
 import { useActivitySync } from "@/hooks/use-activity-sync";
 import { ReviewPromptDialog } from "@/components/ReviewPromptDialog";
 import { computeActivityMetrics, paceUnitFor } from "@/lib/activity-metrics";
@@ -163,6 +171,27 @@ function TrackActivityPage() {
   const [checklistReminderOpen, setChecklistReminderOpen] = useState(false);
   const lastSyncRef = useRef(0);
   useActivitySync();
+
+  // Fotos do percurso (tiradas durante a gravação).
+  const trackPhotoInputRef = useRef<HTMLInputElement>(null);
+  const [trackPhotoCount, setTrackPhotoCount] = useState(0);
+  useEffect(() => {
+    void countTrackPhotos().then(setTrackPhotoCount).catch(() => {});
+  }, []);
+  const handleTrackPhoto = async (file: File) => {
+    const pos = tracker.currentPos ?? tracker.points[tracker.points.length - 1];
+    if (!pos) {
+      toast.error(t("activity.trackPhotoNoGps", { defaultValue: "Aguardando o GPS para marcar o local da foto." }));
+      return;
+    }
+    try {
+      const n = await addTrackPhoto(file, { lat: pos.lat, lng: pos.lng });
+      setTrackPhotoCount(n);
+      toast.success(t("activity.trackPhotoSaved", { defaultValue: "Foto salva no percurso." }));
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : String(e));
+    }
+  };
 
   // Etapa pré-início: null (nada), "calibrating" (aguardando GPS), "countdown".
   const [preStart, setPreStart] = useState<null | "calibrating" | "countdown">(null);
@@ -421,6 +450,12 @@ function TrackActivityPage() {
         // salvamento. Usa o id remoto da atividade quando disponível.
         void detectAndRecordEfforts(activityId, result.points, activityType ?? undefined);
 
+        // Fotos tiradas durante a gravação: sobem depois (best-effort). Se
+        // falhar, continuam no aparelho e não atrapalham o salvamento.
+        const finishedId = finished.id ?? activityId;
+        await rekeyTrackPhotos(CURRENT_KEY, `remote:${finishedId}`).catch(() => {});
+        void uploadTrackPhotos(finishedId, `remote:${finishedId}`).catch(() => {});
+
         return finished;
       } catch (err) {
         const rateLimitMessage = mapRateLimitErrorToMessage(err);
@@ -435,8 +470,9 @@ function TrackActivityPage() {
         // Activity_Type, ganho de elevação e o blob do snapshot já gerado
         // (quando houver). Se a geração do snapshot falhou, `snapshotBlob`
         // permanece `null` e o snapshot fica ausente (Requirement 2.5).
+        const localId = crypto.randomUUID();
         await enqueueActivity({
-          localId: crypto.randomUUID(),
+          localId,
           remoteId: activityId,
           startTime: new Date(Date.now() - result.elapsed * 1000).toISOString(),
           endTime: new Date().toISOString(),
@@ -448,6 +484,8 @@ function TrackActivityPage() {
           elevation_gain: result.elevationGain,
           map_snapshot_blob: snapshotBlob,
         });
+        // As fotos passam a seguir a atividade da fila; sobem na sincronização.
+        await rekeyTrackPhotos(CURRENT_KEY, localId).catch(() => {});
         throw new Error(
           err instanceof Error && err.message !== "offline-start"
             ? `${err.message} — atividade salva offline e será sincronizada.`
@@ -457,6 +495,7 @@ function TrackActivityPage() {
     },
     onSuccess: (a) => {
       toast.success(t("activity.toasts.saved"));
+      setTrackPhotoCount(0);
       tracker.reset();
       tracker.setActivityId(null);
       setFinishSheetOpen(false);
@@ -472,6 +511,7 @@ function TrackActivityPage() {
     },
     onError: (e: Error) => {
       toast.error(e.message);
+      setTrackPhotoCount(0);
       tracker.reset();
       tracker.setActivityId(null);
     },
@@ -497,6 +537,8 @@ function TrackActivityPage() {
 
   const handleDiscard = async () => {
     if (activityId) await discardActivity(activityId).catch(() => {});
+    await discardTrackPhotos().catch(() => {});
+    setTrackPhotoCount(0);
     tracker.discard();
     tracker.setActivityId(null);
     toast(t("activity.toasts.discarded"));
@@ -795,6 +837,39 @@ function TrackActivityPage() {
               className="grid h-12 w-12 place-items-center rounded-full bg-primary text-primary-foreground shadow-card active:scale-95 disabled:opacity-50"
             >
               <Square size={18} />
+            </button>
+          </div>
+        )}
+
+        {/* Foto do percurso: fica presa ao ponto atual do trajeto e aparece
+            no mapa da atividade e no vídeo. Guardada no aparelho (offline). */}
+        {(isTracking || isPaused) && (
+          <div className="flex justify-center pb-1">
+            <input
+              ref={trackPhotoInputRef}
+              type="file"
+              accept="image/*"
+              capture="environment"
+              className="hidden"
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                e.target.value = "";
+                if (f) void handleTrackPhoto(f);
+              }}
+            />
+            <button
+              type="button"
+              onClick={() => trackPhotoInputRef.current?.click()}
+              disabled={isSaving}
+              className="flex items-center gap-2 rounded-full border border-border bg-card px-4 py-2 text-sm font-semibold shadow-card active:scale-95 disabled:opacity-50"
+            >
+              <Camera size={16} />
+              {t("activity.trackPhoto", { defaultValue: "Foto do percurso" })}
+              {trackPhotoCount > 0 && (
+                <span className="rounded-full bg-primary px-2 py-0.5 text-[11px] text-primary-foreground">
+                  {trackPhotoCount}
+                </span>
+              )}
             </button>
           </div>
         )}

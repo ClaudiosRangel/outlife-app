@@ -15,6 +15,24 @@
 > 5. **SOS**: botão no mapa com confirmação → RPC `set_sos` (força 'amigos') + `notify_friends_sos` (notificação 'sos' + push). Marcador vermelho pulsante, faixa vermelha em todas as telas; só o dono desliga. Migration `20261122100000_presence-sos.sql` aplicada 2× + reload (item 57).
 > **Limite:** presença só com app aberto (em 2º plano só durante atividade gravada). **FALTA:** push na main e teste no aparelho com dois amigos.
 
+> **📸 TELAS SEPARADAS + POSTS MULTIMÍDIA + FOTOS NO PERCURSO (27/11/2026, APK 11,3 MB) — migrations itens 66–68:**
+> 1. **Etapas 1–2 (`2f188a8`):** tema escuro aplicado na abertura (index.html + `__root`), área segura
+>    (`--sat`/`--sab`, `.pt-safe`/`.pb-safe`), barra de baixo oculta em chat/criação/checkout; toque no post abre a
+>    atividade; RPCs recebem o fuso do aparelho (`_tz` + `safe_tz()`, item 66 — usuário na Europa). Perfil: menu
+>    lateral com grupos (Minhas coisas, Convidar, Localização, Aparência, Ajuda), aba Posts primeiro, convite sem cupom.
+> 2. **Etapa 3 (`4d42d67`):** feed da Comunidade dentro do Início; aba "Comunidade" virou **Loja** (`/mercado`);
+>    Explorar ganhou "Perto de você" e Eventos. `/comunidade` continua existindo (links de notificação).
+> 3. **Etapa 4 (`59a87a8`):** post com até 10 fotos/vídeos (`community_posts.media`, item 67), `MediaPicker`
+>    (galeria múltipla, tirar foto, gravar vídeo), carrossel com contador 1/N e bolinhas.
+> 4. **Etapa 5:** botão "Foto do percurso" na gravação (câmera) → foto guardada no aparelho com o ponto do
+>    trajeto (`src/lib/activity-photos.ts`, funciona offline) → sobe ao finalizar para `user_activities.photos`
+>    (item 68, máx. 30). Offline: segue o id da fila e sobe no `flushQueue`; falha de envio → chave `remote:<id>`
+>    e nova tentativa. Detalhe da atividade mostra "Fotos do percurso" (tela cheia ao tocar). Vídeo do percurso
+>    para em cada foto (até 8, 1,6 s cada, cartão com entrada suave) e marca as fotos no traçado
+>    (`videoTimelineAt`, teste `video-timeline.test.ts` 3/3). Vídeos dentro do vídeo gerado: descartado (pesado).
+> **FALTA:** testar no aparelho (área segura iPhone/Android, tema escuro na abertura, Loja, post multimídia,
+> fotos na gravação e vídeo do percurso).
+
 > **🔥 ENGAJAMENTO (28/11/2026, APK 20:40) — migration 20261129100000_engajamento.sql (item 64):**
 > 1. **Comemoração com recordes:** tela de atividade concluída mostra selos 🏆 (primeira vez na modalidade, maior
 >    distância, maior subida, mais rápida, mais tempo em movimento) via RPC `activity_personal_records`; confete dobra.
