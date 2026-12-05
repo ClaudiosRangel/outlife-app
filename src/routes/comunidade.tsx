@@ -201,6 +201,14 @@ function toUIPost(p: any): UIPost {
 }
 
 function Community() {
+  return <CommunityFeed />;
+}
+
+/**
+ * Feed da Comunidade. `embedded` = dentro do Início (sem barra de status,
+ * título menor e sem o carrossel da loja, que agora tem aba própria).
+ */
+export function CommunityFeed({ embedded = false }: { embedded?: boolean }) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const { user } = useAuth();
@@ -657,11 +665,15 @@ function Community() {
 
 
   return (
-    <div className="animate-float-up relative min-h-full pb-20">
-      <StatusBar />
-      <div className="px-5 pt-2 pb-4">
+    <div className={embedded ? "relative mt-7" : "animate-float-up relative min-h-full pb-20"}>
+      {!embedded && <StatusBar />}
+      <div className={embedded ? "px-5 pb-3" : "px-5 pt-2 pb-4"}>
         <div className="flex items-center justify-between">
-          <h1 className="font-display text-2xl font-semibold">{t("community.title")}</h1>
+          {embedded ? (
+            <h2 className="font-display text-xl font-semibold">{t("community.title")}</h2>
+          ) : (
+            <h1 className="font-display text-2xl font-semibold">{t("community.title")}</h1>
+          )}
           <button
             onClick={openDrawer}
             aria-label={t("community.newPost")}
@@ -691,7 +703,7 @@ function Community() {
       <div className="space-y-4 px-5 pb-6">
         {/* Campanhas de parceiros (loja virtual) — CARROSSEL com autoplay
             (passa sozinho, scroll suave) só na aba "Para você". */}
-        {activeTab === "forYou" && communityCampaigns.length > 0 && (
+        {!embedded && activeTab === "forYou" && communityCampaigns.length > 0 && (
           <CampaignCarousel campaigns={communityCampaigns} />
         )}
 

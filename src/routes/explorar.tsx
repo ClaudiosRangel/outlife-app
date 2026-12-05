@@ -23,6 +23,8 @@ import { PartnerList } from "@/components/PartnerList";
 import { useAuth } from "@/hooks/use-auth";
 import { useLiveActivityPublisher } from "@/hooks/use-live-activity-publisher";
 import { useDevicePosition } from "@/hooks/use-device-position";
+import { HomeNearby } from "@/components/home/HomeQuickSections";
+import { EventosHomeSection } from "@/routes/index";
 import { ExploreMap } from "@/components/explore/ExploreMap";
 import { ExplorePanorama } from "@/components/explore/ExplorePanorama";
 import { filterNearby, type NowMarker } from "@/lib/nearby";
@@ -508,6 +510,9 @@ function Explore() {
         </div>
       ) : (
         <>
+      <HomeNearby destinations={destinations} />
+      <EventosHomeSection />
+
       <ExplorePanorama
         panorama={panorama}
         center={mapCenter}

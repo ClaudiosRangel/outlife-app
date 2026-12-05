@@ -13,7 +13,8 @@
     "profile": "Profile",
     "record": "Record",
     "you": "Profile",
-    "events": "Events"
+    "events": "Events",
+    "store": "Store"
   },
   "auth": {
     "signIn": "Sign in",

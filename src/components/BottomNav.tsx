@@ -1,5 +1,5 @@
 import { Link, useLocation } from "@tanstack/react-router";
-import { Home, Compass, Users, User, CircleDot } from "lucide-react";
+import { Home, Compass, ShoppingBag, User, CircleDot } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { useTranslation } from "react-i18next";
 import { useEffect, useState } from "react";
@@ -17,10 +17,10 @@ type NavKey = "home" | "explore" | "record" | "community" | "profile";
 // mercado, parceiro, compliance, admin) são associadas à aba mais próxima para
 // não deixar a barra sem destaque: busca→home, eventos/mercado/parceiro→explore.
 const NAV_KEY_PREFIXES: Record<NavKey, string[]> = {
-  home: ["/", "/busca"],
-  explore: ["/explorar", "/destino", "/eventos", "/marketplace", "/mercado", "/parceiro", "/compliance", "/admin"],
+  home: ["/", "/busca", "/comunidade"],
+  explore: ["/explorar", "/destino", "/eventos", "/marketplace", "/parceiro", "/compliance", "/admin", "/trilha"],
   record: ["/atividade"],
-  community: ["/comunidade"],
+  community: ["/mercado", "/oferta", "/checkout", "/pagamento", "/pedidos"],
   profile: [
     "/perfil",
     "/configuracoes",
@@ -79,7 +79,7 @@ export function BottomNav() {
   const sideTabs: Array<{ key: NavKey; to: string; label: string; icon: typeof Home }> = [
     { key: "home", to: "/", label: t("nav.home"), icon: Home },
     { key: "explore", to: "/explorar", label: t("nav.explore"), icon: Compass },
-    { key: "community", to: "/comunidade", label: t("nav.community"), icon: Users },
+    { key: "community", to: "/mercado", label: t("nav.store", "Loja"), icon: ShoppingBag },
     { key: "profile", to: user ? "/perfil" : "/login", label: t("nav.you", "Perfil"), icon: User },
   ];
   const leftTabs = sideTabs.slice(0, 2);

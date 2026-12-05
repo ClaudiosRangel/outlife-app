@@ -4,14 +4,12 @@ import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { Bell, MapPin, Search, Sparkles, ArrowRight, Calendar, Users, Trophy, BarChart3, Plus } from "lucide-react";
 import { BrandLogo } from "@/components/BrandLogo";
-import seloCadastur from "@/assets/selo-cadastur.jpg";
 import avatarFallback from "@/assets/avatar-default.svg";
 import { StatusBar } from "@/components/StatusBar";
-import { Stars } from "@/components/Stars";
-import { fetchAppContent, fetchDestinations, fetchMyProfile, fetchPartners, fetchUnreadNotificationCount, fetchCommunityCampaigns, resolveAsset, type Destination } from "@/lib/api";
-import CampaignCarousel from "@/components/CampaignCarousel";
+import { fetchAppContent, fetchMyProfile, fetchUnreadNotificationCount, resolveAsset, type Destination } from "@/lib/api";
 import { FriendSuggestionsCarousel } from "@/components/FriendSuggestionsCarousel";
-import { HomeFriendsChallenge, HomeFriendsNow, HomeNearby, HomeStartActivityCard, HomeWeek } from "@/components/home/HomeQuickSections";
+import { CommunityFeed } from "@/routes/comunidade";
+import { HomeFriendsChallenge, HomeFriendsNow, HomeStartActivityCard, HomeWeek } from "@/components/home/HomeQuickSections";
 import { useAuth } from "@/hooks/use-auth";
 import { playNotificationSound } from "@/lib/notification-sound";
 import { supabase } from "@/integrations/supabase/client";
@@ -73,8 +71,6 @@ function Home() {
   const { t } = useTranslation();
   const { user } = useAuth();
   const navigate = useNavigate();
-  const { data: destinations = [] } = useQuery({ queryKey: ["destinations"], queryFn: fetchDestinations });
-  const { data: partners = [] } = useQuery({ queryKey: ["partners"], queryFn: fetchPartners });
   // Conteúdo editável pelo admin (slogan/ecossistema da Home). Cai no texto
   // default do i18n quando a chave não existe em app_content.
   const { data: appContent = {} } = useQuery({ queryKey: ["app-content"], queryFn: fetchAppContent });
@@ -119,11 +115,6 @@ function Home() {
   // Age gate (13+) e cadastro complementar agora são tratados pelo AuthGate
   // (src/components/AuthGate.tsx), depois do aceite dos termos.
 
-  const [category, setCategory] = useState<HomeCategory | null>(null);
-  const filteredDestinations = useMemo(
-    () => filterDestinationsByCategory(destinations, category),
-    [destinations, category],
-  );
   return (
     <div className="animate-float-up">
       {/* Topo compacto (sem a foto grande): logo, busca, perfil e sino. */}
@@ -170,91 +161,14 @@ function Home() {
         </div>
       </section>
 
-      {/* O que se usa toda hora fica primeiro. */}
+      {/* Início = pessoas e atividades. Destinos, eventos e parceiros ficam no
+          Explorar; ofertas ficam na Loja. */}
       <HomeStartActivityCard />
       <HomeFriendsNow />
-      <HomeNearby destinations={destinations} />
-      <HomeWeek />
       <HomeFriendsChallenge />
-
-      {/* Sugestões de amizade (estilo Instagram) */}
+      <HomeWeek />
       <FriendSuggestionsCarousel />
-
-      {/* Eventos */}
-      <EventosHomeSection />
-
-      {/* Loja Virtual — carrossel de ofertas/publicações dos parceiros */}
-      <HomeStoreSection />
-
-      {/* Categories */}
-      <section className="mt-7 px-5">
-        <div className="flex items-center justify-between">
-          <h2 className="font-display text-xl font-semibold">{t("home.categoriesTitle")}</h2>
-        </div>
-        <div className="mt-3 flex gap-2 overflow-x-auto scrollbar-hide -mx-5 px-5 pb-1">
-          {CATEGORY_KEYS.map((c) => (
-            <button
-              key={c}
-              onClick={() => setCategory((cur) => (cur === c ? null : c))}
-              className={`whitespace-nowrap rounded-full border px-4 py-2 text-sm font-medium transition-base ${
-                category === c ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card text-foreground"
-              }`}
-            >
-              {c}
-            </button>
-          ))}
-        </div>
-      </section>
-
-      {/* Destinos populares */}
-      <section className="mt-7">
-        <div className="flex items-center justify-between px-5">
-          <h2 className="font-display text-xl font-semibold">{t("home.popularDestinations")}</h2>
-          <Link to="/explorar" className="rounded-full bg-secondary px-3 py-1 text-xs font-medium text-primary">{t("common.seeAll")}</Link>
-        </div>
-        <div className="mt-3 flex gap-3 overflow-x-auto scrollbar-hide px-5 pb-2">
-          {filteredDestinations.length === 0 ? (
-            <p className="px-0 text-xs text-muted-foreground">{t("home.noDestinationsForCategory")}</p>
-          ) : null}
-          {filteredDestinations.map((d) => (
-            <Link
-              key={d.id}
-              to="/destino/$destinationId"
-              params={{ destinationId: d.id }}
-              className="relative w-[240px] shrink-0 overflow-hidden rounded-2xl shadow-card active:scale-[0.98] transition-transform"
-            >
-              <img src={d.img} alt={d.name} loading="lazy" className="h-[300px] w-full object-cover" width={800} height={1024} />
-              <div className="absolute inset-0 bg-gradient-hero" />
-              <div className="absolute top-3 left-3 inline-flex items-center gap-1 rounded-full bg-white/20 px-2 py-1 text-[10px] font-medium text-white backdrop-blur-md">
-                <MapPin size={10} /> {d.region}
-              </div>
-              <div className="absolute right-3 top-3 inline-flex items-center gap-1 rounded-full bg-white px-2 py-1 text-[11px] font-semibold">
-                ★ {d.rating}
-              </div>
-              <div className="absolute inset-x-3 bottom-3 text-white">
-                <div className="font-display text-base font-semibold leading-tight">{d.name}</div>
-                <div className="mt-1 flex items-center gap-2 text-[11px] text-white/80">
-                  <span>{d.difficulty}</span>·<span>{d.distance}</span>
-                </div>
-                <div className="mt-1.5 flex flex-wrap gap-1">
-                  <span className="rounded-full bg-white/20 px-2 py-0.5 text-[10px] font-medium text-white backdrop-blur-sm">{d.type}</span>
-                  <span className="rounded-full bg-white/20 px-2 py-0.5 text-[10px] font-medium text-white backdrop-blur-sm">{d.duration}</span>
-                  <span className="rounded-full bg-white/20 px-2 py-0.5 text-[10px] font-medium text-white backdrop-blur-sm">{d.elevation}m</span>
-                </div>
-              </div>
-            </Link>
-          ))}
-        </div>
-      </section>
-
-      {/* Parceiros em destaque — carrossel automático 2 em 2 */}
-      <section className="mt-7 px-5">
-        <div className="flex items-center justify-between">
-          <h2 className="font-display text-xl font-semibold">{t("home.featuredPartners")}</h2>
-          <Link to="/mercado" className="rounded-full bg-secondary px-3 py-1 text-xs font-medium text-primary">{t("home.market")}</Link>
-        </div>
-        <PartnersCarousel partners={partners} />
-      </section>
+      <CommunityFeed embedded />
 
       <p className="mx-5 mb-8 mt-8 text-center text-[11px] uppercase tracking-widest text-muted-foreground">
         {appContent["home.ecosystem"] || t("brand.ecosystem")}
@@ -263,64 +177,8 @@ function Home() {
   );
 }
 
-/* ====== Carrossel de parceiros — roda 2 em 2, auto a cada 4s ====== */
-function PartnersCarousel({ partners }: { partners: Array<{ id: string; name: string; img: string; category: string; rating: number; reviews: number; verified: boolean }> }) {
-  const [page, setPage] = useState(0);
-  const totalPages = Math.ceil(partners.length / 2);
-
-  useEffect(() => {
-    if (totalPages <= 1) return;
-    const interval = setInterval(() => {
-      setPage((p) => (p + 1) % totalPages);
-    }, 4000);
-    return () => clearInterval(interval);
-  }, [totalPages]);
-
-  const visiblePartners = partners.slice(page * 2, page * 2 + 2);
-
-  if (partners.length === 0) return null;
-
-  return (
-    <div className="mt-3">
-      <div className="space-y-3 transition-opacity duration-300">
-        {visiblePartners.map((p) => (
-          <div key={p.id} className="flex items-center gap-3 rounded-2xl bg-card p-3 shadow-card">
-            <img src={p.img} alt={p.name} loading="lazy" className="h-16 w-16 rounded-xl object-cover" width={800} height={800} />
-            <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-1.5">
-                <span className="truncate font-semibold">{p.name}</span>
-                {p.verified && (
-                  <img src={seloCadastur} alt="Cadastur" className="h-4 w-4 rounded-sm object-contain" />
-                )}
-              </div>
-              <div className="text-xs text-muted-foreground">{p.category}</div>
-              <div className="mt-1 flex items-center gap-1.5">
-                <Stars value={p.rating} />
-                <span className="text-[11px] text-muted-foreground">{p.rating} · {p.reviews}</span>
-              </div>
-            </div>
-            <Link to="/parceiro/$partnerId" params={{ partnerId: p.id }} className="rounded-full border border-border px-3 py-1.5 text-xs font-medium">Ver</Link>
-          </div>
-        ))}
-      </div>
-      {/* Pontinhos indicadores */}
-      {totalPages > 1 && (
-        <div className="mt-2 flex justify-center gap-1.5">
-          {Array.from({ length: totalPages }).map((_, i) => (
-            <button
-              key={i}
-              onClick={() => setPage(i)}
-              className={`h-1.5 rounded-full transition-all ${i === page ? "w-4 bg-primary" : "w-1.5 bg-muted-foreground/30"}`}
-            />
-          ))}
-        </div>
-      )}
-    </div>
-  );
-}
-
 /* ====== Seção de Eventos na Home — grid de cards com imagem ====== */
-function EventosHomeSection() {
+export function EventosHomeSection() {
   const { data: events = [] } = useQuery({
     queryKey: ["home-events"],
     queryFn: async () => {
@@ -447,26 +305,3 @@ function EventosHomeSection() {
 
 // Loja Virtual na Home — carrossel horizontal das campanhas de parceiros
 // (mesmas exibidas na Comunidade/Iniciar). Silenciosa quando não há campanha.
-function HomeStoreSection() {
-  const { t } = useTranslation();
-
-  const { data: campaigns = [] } = useQuery({
-    queryKey: ["community-campaigns"],
-    queryFn: fetchCommunityCampaigns,
-    staleTime: 30_000,
-    refetchOnWindowFocus: true,
-  });
-
-  if (campaigns.length === 0) return null;
-
-  return (
-    <section className="mt-7">
-      <div className="flex items-center justify-between px-5">
-        <h2 className="font-display text-xl font-semibold">{t("home.storeTitle", "Loja Virtual")}</h2>
-      </div>
-      <div className="mt-3 px-5">
-        <CampaignCarousel campaigns={campaigns} cardWidthClass="w-[88%]" />
-      </div>
-    </section>
-  );
-}
