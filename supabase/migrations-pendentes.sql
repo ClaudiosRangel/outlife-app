@@ -1306,3 +1306,5 @@ alter table public.profile_contacts
 -- 64) 20261129100000_engajamento.sql (sequencia semanal, recordes, reacoes, desafio entre amigos) - aplicada 29/11/2026
 
 -- 65) 20261129110000_fix-reactions-embed.sql (FK post_reactions.user_id -> auth.users; corrige feed PGRST201) - aplicada 29/11/2026
+
+-- 66) 20261130100000_fuso-do-usuario.sql (semana/sequencia/desafio no fuso do aparelho) - aplicada 30/11/2026

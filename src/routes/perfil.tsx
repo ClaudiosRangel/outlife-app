@@ -25,6 +25,7 @@ import {
   Flag,
   ChevronRight,
   ShoppingBag,
+  Menu as MenuIcon,
 } from "lucide-react";
 import { StatusBar } from "@/components/StatusBar";
 import { Stars } from "@/components/Stars";
@@ -33,6 +34,7 @@ import avatar from "@/assets/avatar-default.svg";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Progress } from "@/components/ui/progress";
 import { Switch } from "@/components/ui/switch";
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { toast } from "sonner";
 import { useAuth } from "@/hooks/use-auth";
 import { shouldShowForecast } from "@/lib/profile-decorative";
@@ -110,6 +112,7 @@ function Profile() {
   const [logoutBlockedOpen, setLogoutBlockedOpen] = useState(false);
   // "Dê sua opinião" — Sheet de feedback do app (visível a todos).
   const [feedbackOpen, setFeedbackOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
   const [guideHidden, setGuideHidden] = useState(() => (user ? isOnboardingHidden(user.id) : false));
   useEffect(() => {
     if (user) setGuideHidden(isOnboardingHidden(user.id));
@@ -275,6 +278,7 @@ function Profile() {
   // permanece ativa. `{corrupted:true}` é tratado como "sem atividade
   // recuperável", permitindo o logout normal (Requirement 6.5).
   const handleSignOut = async () => {
+    setMenuOpen(false);
     const active = await loadActive();
     const inProgress =
       active != null &&
@@ -309,86 +313,103 @@ function Profile() {
   return (
     <div className="animate-float-up pb-12">
       {/* Barra superior mínima (logout/config) sobre o novo perfil unificado. */}
-      <div className="flex items-center justify-between bg-gradient-forest px-5 pb-1 pt-2 text-white">
+      <div className="flex items-center justify-between bg-gradient-forest px-5 pb-1 pt-safe text-white">
         <span className="text-xs font-medium uppercase tracking-widest text-white/70">{t("profile.title")}</span>
-        <div className="flex gap-2">
-          <button
-            onClick={handleSignOut}
-            aria-label={t("profile.signOut")}
-            className="grid h-10 w-10 place-items-center rounded-full bg-white/15 backdrop-blur-md"
-          >
-            <LogOut size={16} />
-          </button>
-          <Link
-            to="/configuracoes"
-            aria-label={t("settings.title")}
-            className="grid h-10 w-10 place-items-center rounded-full bg-white/15 backdrop-blur-md"
-          >
-            <Settings size={16} />
-          </Link>
-        </div>
+        <button
+          type="button"
+          onClick={() => setMenuOpen(true)}
+          aria-label="Abrir menu"
+          className="grid h-11 w-11 place-items-center rounded-full bg-white/15 backdrop-blur-md active:scale-95"
+        >
+          <MenuIcon size={20} />
+        </button>
       </div>
 
       {/* Perfil unificado moderno (hero + selo ao vivo + stats + conquistas + abas). */}
-      {user && <ProfileView viewedUserId={user.id} />}
+      {user && <ProfileView viewedUserId={user.id} onOpenFollowList={setOpenFriendList} />}
 
-      {/* Botões de seguidores/seguindo com abertura de lista (exclusivo do dono). */}
-      <div className="mx-5 mt-1 grid grid-cols-2 items-center rounded-2xl bg-card p-3 shadow-card relative">
-        <button onClick={() => setOpenFriendList("followers")} className="flex flex-col items-center">
-          <span className="font-display text-base font-semibold">{profile?.followers_count ?? 0}</span>
-          <span className="text-[11px] text-muted-foreground">{t("profile.followers")}</span>
-        </button>
-        <div className="absolute left-1/2 top-1/2 h-8 w-px -translate-x-1/2 -translate-y-1/2 bg-border" />
-        <button onClick={() => setOpenFriendList("following")} className="flex flex-col items-center">
-          <span className="font-display text-base font-semibold">{profile?.following_count ?? 0}</span>
-          <span className="text-[11px] text-muted-foreground">{t("profile.following")}</span>
-        </button>
+      {/* Atalhos do dia a dia (o resto fica no Menu). */}
+      <div className="mx-5 mt-4 grid grid-cols-4 gap-2">
+        {[
+          { to: "/mensagens", icon: MessageSquarePlus, label: t("messages.title", "Mensagens"), badge: unreadMessages },
+          { to: "/amigos", icon: Users, label: t("friends.title", "Amigos"), badge: 0 },
+          { to: "/ranking", icon: TrendingUp, label: t("ranking.title", "Ranking"), badge: 0 },
+          { to: "/conquistas", icon: Award, label: t("achievements.title", { defaultValue: "Conquistas" }), badge: 0 },
+        ].map((a) => {
+          const Icon = a.icon;
+          return (
+            <Link
+              key={a.to}
+              to={a.to}
+              className="flex flex-col items-center gap-1 rounded-2xl bg-card px-1 py-3 text-center shadow-card active:scale-[0.97]"
+            >
+              <span className="relative grid h-10 w-10 place-items-center rounded-xl bg-primary/10 text-primary">
+                <Icon size={18} />
+                {a.badge > 0 && (
+                  <span className="absolute -right-1 -top-1 grid h-5 min-w-5 place-items-center rounded-full bg-red-500 px-1 text-[10px] font-bold text-white">
+                    {a.badge > 9 ? "9+" : a.badge}
+                  </span>
+                )}
+              </span>
+              <span className="w-full truncate text-[11px] font-semibold">{a.label}</span>
+            </Link>
+          );
+        })}
       </div>
 
+      {/* "Rastrear nova atividade" removido do perfil: já há o botão "Gravar"
+          bem visível na barra inferior. Mantido AQUI apenas quando há uma
+          atividade em andamento, para o usuário retomá-la rapidamente. */}
+      {hasActiveTracking && (
+        <div className="mx-5 mt-3">
+          <Link
+            to="/atividade/rastrear"
+            className="flex items-center justify-between rounded-2xl bg-green-600 p-3 text-white shadow-card"
+          >
+            <div className="flex items-center gap-3">
+              <span className="grid h-9 w-9 place-items-center rounded-xl bg-white/15 backdrop-blur-md">
+                <ActivityIcon size={16} />
+              </span>
+              <span className="text-sm font-semibold">{t("profile.trackActive")}</span>
+            </div>
+            <span className="text-xs font-medium text-white/80">{t("common.open")}</span>
+          </Link>
+        </div>
+      )}
 
-      {/* Item 1: seção Social (Mensagens + Amigos) */}
-      <h2 className="mx-5 mt-5 mb-1 text-xs font-semibold uppercase tracking-widest text-muted-foreground">
-        {t("profile.sections.social", "Social")}
-      </h2>
-      <div className="mx-5 mt-1">
-        <Link to="/mensagens" className="flex items-center justify-between rounded-2xl bg-card p-3 shadow-card">
-          <div className="flex items-center gap-3">
-            <span className="relative grid h-9 w-9 place-items-center rounded-xl bg-primary/10 text-primary">
-              <MessageSquarePlus size={16} />
-              {unreadMessages > 0 && (
-                <span className="absolute -right-1 -top-1 grid h-5 min-w-5 place-items-center rounded-full bg-red-500 px-1 text-[10px] font-bold text-white">
-                  {unreadMessages > 9 ? "9+" : unreadMessages}
-                </span>
-              )}
-            </span>
-            <span className="text-sm font-semibold">{t("messages.title", "Mensagens")}</span>
+      {nextAdventure && shouldShowForecast(nextAdventure.forecast) && (
+        <section className="px-5 mt-6">
+          <h2 className="font-display text-lg font-semibold">{t("profile.nextAdventure")}</h2>
+          <div className="mt-3 rounded-2xl bg-gradient-sky p-4 text-white shadow-card">
+            <div className="flex items-center justify-between">
+              <div>
+                <div className="text-xs uppercase tracking-widest text-white/70">{nextAdventure.date}</div>
+                <div className="font-display text-lg font-semibold">{nextAdventure.title}</div>
+              </div>
+              <CloudSun size={36} strokeWidth={1.5} />
+            </div>
+            <div className="mt-3 grid grid-cols-3 gap-2 text-center text-[11px]">
+              {nextAdventure.forecast.map((c) => (
+                <div key={c.label} className="rounded-xl bg-white/15 py-2 backdrop-blur-md">
+                  <div className="opacity-80">{c.label}</div>
+                  <div className="font-semibold">{c.temp}</div>
+                </div>
+              ))}
+            </div>
           </div>
-          {unreadMessages > 0 ? (
-            <span className="text-xs font-semibold text-red-500">
-              {t("messages.unreadCount", { count: unreadMessages, defaultValue: "{{count}} não lida" })}
-            </span>
-          ) : (
-            <span className="text-xs text-primary font-medium">{t("common.open")}</span>
-          )}
-        </Link>
-      </div>
+        </section>
+      )}
 
-      <div className="mx-5 mt-3">
-        <Link to="/amigos" className="flex items-center justify-between rounded-2xl bg-card p-3 shadow-card">
-          <div className="flex items-center gap-3">
-            <span className="grid h-9 w-9 place-items-center rounded-xl bg-primary/10 text-primary">
-              <Users size={16} />
-            </span>
-            <span className="text-sm font-semibold">{t("friends.cta")}</span>
-          </div>
-          <span className="text-xs text-primary font-medium">{t("common.open")}</span>
-        </Link>
-      </div>
-
-      {/* Item 1: seção Minhas coisas (Segmentos, Checklists, Salvos, Favoritos) */}
-      <h2 className="mx-5 mt-5 mb-1 text-xs font-semibold uppercase tracking-widest text-muted-foreground">
-        {t("profile.sections.myStuff", "Minhas coisas")}
-      </h2>
+      {/* Menu com tudo que é configuração e "minhas coisas", agrupado. */}
+      <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
+        <SheetContent side="right" className="w-full overflow-y-auto p-0 sm:max-w-md">
+          <SheetHeader className="px-5 pt-safe pb-2">
+            <SheetTitle className="font-display text-left">Menu</SheetTitle>
+          </SheetHeader>
+          <Accordion type="multiple" defaultValue={["coisas"]} className="pb-4">
+            <AccordionItem value="coisas" className="border-border">
+              <AccordionTrigger className="px-5 text-sm font-semibold">Minhas coisas</AccordionTrigger>
+              <AccordionContent className="pb-4">
       {/* Segmentos do usuário — criar e listar os meus. */}
       <section className="mx-5 mt-1 rounded-2xl bg-card p-3 shadow-card">
         <div className="flex items-center justify-between">
@@ -447,109 +468,6 @@ function Profile() {
           </div>
           <span className="text-xs text-primary font-medium">{t("common.open")}</span>
         </Link>
-      </div>
-
-      {/* Programa de indicação: convide amigos e ganhe cupom */}
-      <ReferralCard inviterName={displayName} />
-
-      {isAdmin && (
-        <div className="mx-5 mt-3">
-          <Link to="/admin" className="flex items-center justify-between rounded-2xl bg-card p-3 shadow-card">
-            <div className="flex items-center gap-3">
-              <span className="relative grid h-9 w-9 place-items-center rounded-xl bg-primary/10 text-primary">
-                <ShieldCheck size={16} />
-                {pendingApprovals.total > 0 && (
-                  <span className="absolute -right-1 -top-1 grid h-4 min-w-4 place-items-center rounded-full bg-red-500 px-1 text-[9px] font-bold leading-none text-white">
-                    {pendingApprovals.total > 9 ? "9+" : pendingApprovals.total}
-                  </span>
-                )}
-              </span>
-              <div className="flex flex-col">
-                <span className="text-sm font-semibold">{t("admin.openCta")}</span>
-                {pendingApprovals.total > 0 && (
-                  <span className="text-[11px] font-medium text-red-500">
-                    {t("admin.pendingAlert", { count: pendingApprovals.total })}
-                  </span>
-                )}
-              </div>
-            </div>
-            <span className="text-xs text-primary font-medium">{t("common.open")}</span>
-          </Link>
-        </div>
-      )}
-
-      {profile?.role === "partner" && (
-        <div className="mx-5 mt-3">
-          <Link to="/parceiro/painel" className="flex items-center justify-between rounded-2xl bg-card p-3 shadow-card">
-            <div className="flex items-center gap-3">
-              <span className="grid h-9 w-9 place-items-center rounded-xl bg-primary/10 text-primary">
-                <Briefcase size={16} />
-              </span>
-              <span className="text-sm font-semibold">{t("profile.partnerPanel")}</span>
-            </div>
-            <span className="text-xs text-primary font-medium">{t("common.open")}</span>
-
-          </Link>
-        </div>
-      )}
-
-      {/* "Rastrear nova atividade" removido do perfil: já há o botão "Gravar"
-          bem visível na barra inferior. Mantido AQUI apenas quando há uma
-          atividade em andamento, para o usuário retomá-la rapidamente. */}
-      {hasActiveTracking && (
-        <div className="mx-5 mt-3">
-          <Link
-            to="/atividade/rastrear"
-            className="flex items-center justify-between rounded-2xl bg-green-600 p-3 text-white shadow-card"
-          >
-            <div className="flex items-center gap-3">
-              <span className="grid h-9 w-9 place-items-center rounded-xl bg-white/15 backdrop-blur-md">
-                <ActivityIcon size={16} />
-              </span>
-              <span className="text-sm font-semibold">{t("profile.trackActive")}</span>
-            </div>
-            <span className="text-xs font-medium text-white/80">{t("common.open")}</span>
-          </Link>
-        </div>
-      )}
-
-      {/* Item 1: seção App (opinião, idioma, aparência) */}
-      <h2 className="mx-5 mt-5 mb-1 text-xs font-semibold uppercase tracking-widest text-muted-foreground">
-        {t("profile.sections.app", "App")}
-      </h2>
-      {/* Dê sua opinião — visível para todos os usuários */}
-      <div className="mx-5 mt-1">
-        <button
-          type="button"
-          onClick={() => window.dispatchEvent(new Event("outvitar:open-onboarding"))}
-          className="mb-2 flex w-full items-center justify-center gap-2 rounded-xl border border-border bg-card py-3 text-sm font-semibold text-foreground active:scale-[0.98] transition-transform"
-        >
-          Ver o guia do app
-        </button>
-        {user && (
-          <label className="mb-2 flex w-full cursor-pointer items-center justify-between rounded-xl border border-border bg-card px-3 py-3 text-sm">
-            <span className="font-medium">Mostrar o guia ao abrir o app</span>
-            <Switch
-              checked={!guideHidden}
-              onCheckedChange={(on) => {
-                setOnboardingHidden(user.id, !on);
-                setGuideHidden(!on);
-              }}
-            />
-          </label>
-        )}
-        <button
-          onClick={() => setFeedbackOpen(true)}
-          className="flex w-full items-center justify-between rounded-2xl bg-card p-3 shadow-card"
-        >
-          <div className="flex items-center gap-3">
-            <span className="grid h-9 w-9 place-items-center rounded-xl bg-[var(--sun)]/15 text-[var(--sun)]">
-              <MessageSquarePlus size={16} />
-            </span>
-            <span className="text-sm font-semibold">{t("feedback.cta")}</span>
-          </div>
-          <span className="text-xs text-primary font-medium">{t("common.open")}</span>
-        </button>
       </div>
 
       {/* Coleções do dono: Salvos e Favoritos (Trilhas/Atividades saíram —
@@ -688,54 +606,8 @@ function Profile() {
           );
         })()}
       </section>
-      <LocationSharingCard
-        currentMode={(profile?.location_sharing_mode as "none" | "friends" | "public" | undefined) ?? "none"}
-        lastUpdate={(profile as { location_updated_at?: string | null } | undefined)?.location_updated_at ?? null}
-      />
-
-
-
       <section className="px-5 mt-6">
-        <div className="flex items-center justify-between rounded-2xl bg-card p-4 shadow-card">
-          <div className="flex items-center gap-3">
-            <span className="grid h-9 w-9 place-items-center rounded-xl bg-secondary text-secondary-foreground">
-              <Moon size={16} />
-            </span>
-            <div>
-              <div className="text-sm font-semibold">{t("profile.darkMode")}</div>
-              <div className="text-[11px] text-muted-foreground">{t("profile.appearance")}</div>
-            </div>
-          </div>
-          <Switch checked={darkMode} onCheckedChange={toggleDark} />
-        </div>
-      </section>
 
-      {/* Conquistas agora são exibidas pelo ProfileView (perfil unificado). */}
-
-      {nextAdventure && shouldShowForecast(nextAdventure.forecast) && (
-        <section className="px-5 mt-6">
-          <h2 className="font-display text-lg font-semibold">{t("profile.nextAdventure")}</h2>
-          <div className="mt-3 rounded-2xl bg-gradient-sky p-4 text-white shadow-card">
-            <div className="flex items-center justify-between">
-              <div>
-                <div className="text-xs uppercase tracking-widest text-white/70">{nextAdventure.date}</div>
-                <div className="font-display text-lg font-semibold">{nextAdventure.title}</div>
-              </div>
-              <CloudSun size={36} strokeWidth={1.5} />
-            </div>
-            <div className="mt-3 grid grid-cols-3 gap-2 text-center text-[11px]">
-              {nextAdventure.forecast.map((c) => (
-                <div key={c.label} className="rounded-xl bg-white/15 py-2 backdrop-blur-md">
-                  <div className="opacity-80">{c.label}</div>
-                  <div className="font-semibold">{c.temp}</div>
-                </div>
-              ))}
-            </div>
-          </div>
-        </section>
-      )}
-
-      <section className="px-5 mt-6 mb-8">
         <div className="flex items-center justify-between">
           <h2 className="font-display text-lg font-semibold">{t("profile.checklist")}</h2>
           <button
@@ -799,6 +671,54 @@ function Profile() {
 
 
 
+      </section>
+              </AccordionContent>
+            </AccordionItem>
+            <AccordionItem value="convite" className="border-border">
+              <AccordionTrigger className="px-5 text-sm font-semibold">Convidar amigos</AccordionTrigger>
+              <AccordionContent className="pb-4">
+      {/* Programa de indicação: convide amigos e ganhe cupom */}
+      <ReferralCard inviterName={displayName} />
+
+              </AccordionContent>
+            </AccordionItem>
+            <AccordionItem value="privacidade" className="border-border">
+              <AccordionTrigger className="px-5 text-sm font-semibold">Localização e privacidade</AccordionTrigger>
+              <AccordionContent className="pb-4">
+      <LocationSharingCard
+        currentMode={(profile?.location_sharing_mode as "none" | "friends" | "public" | undefined) ?? "none"}
+        lastUpdate={(profile as { location_updated_at?: string | null } | undefined)?.location_updated_at ?? null}
+      />
+
+
+
+      <div className="mx-5 mt-3">
+        <Link to="/configuracoes" onClick={() => setMenuOpen(false)} className="flex items-center justify-between rounded-2xl bg-card p-3 shadow-card">
+          <span className="text-sm font-semibold">{t("settings.title", "Configurações da conta")}</span>
+          <ChevronRight size={16} className="text-muted-foreground" />
+        </Link>
+      </div>
+              </AccordionContent>
+            </AccordionItem>
+            <AccordionItem value="aparencia" className="border-border">
+              <AccordionTrigger className="px-5 text-sm font-semibold">Aparência e idioma</AccordionTrigger>
+              <AccordionContent className="pb-4">
+      <section className="px-5 mt-6">
+        <div className="flex items-center justify-between rounded-2xl bg-card p-4 shadow-card">
+          <div className="flex items-center gap-3">
+            <span className="grid h-9 w-9 place-items-center rounded-xl bg-secondary text-secondary-foreground">
+              <Moon size={16} />
+            </span>
+            <div>
+              <div className="text-sm font-semibold">{t("profile.darkMode")}</div>
+              <div className="text-[11px] text-muted-foreground">{t("profile.appearance")}</div>
+            </div>
+          </div>
+          <Switch checked={darkMode} onCheckedChange={toggleDark} />
+        </div>
+      </section>
+
+      <section className="px-5">
         <div className="mt-6 rounded-2xl bg-card p-3 shadow-card">
           <div className="flex items-center gap-3">
             <Globe size={16} className="text-muted-foreground" />
@@ -820,13 +740,105 @@ function Profile() {
           </div>
         </div>
 
+      </section>
+              </AccordionContent>
+            </AccordionItem>
+            <AccordionItem value="ajuda" className="border-border">
+              <AccordionTrigger className="px-5 text-sm font-semibold">Guia e ajuda</AccordionTrigger>
+              <AccordionContent className="pb-4">
+      <div className="mx-5 mt-1">
+        <button
+          type="button"
+          onClick={() => window.dispatchEvent(new Event("outvitar:open-onboarding"))}
+          className="mb-2 flex w-full items-center justify-center gap-2 rounded-xl border border-border bg-card py-3 text-sm font-semibold text-foreground active:scale-[0.98] transition-transform"
+        >
+          Ver o guia do app
+        </button>
+        {user && (
+          <label className="mb-2 flex w-full cursor-pointer items-center justify-between rounded-xl border border-border bg-card px-3 py-3 text-sm">
+            <span className="font-medium">Mostrar o guia ao abrir o app</span>
+            <Switch
+              checked={!guideHidden}
+              onCheckedChange={(on) => {
+                setOnboardingHidden(user.id, !on);
+                setGuideHidden(!on);
+              }}
+            />
+          </label>
+        )}
+        <button
+          onClick={() => setFeedbackOpen(true)}
+          className="flex w-full items-center justify-between rounded-2xl bg-card p-3 shadow-card"
+        >
+          <div className="flex items-center gap-3">
+            <span className="grid h-9 w-9 place-items-center rounded-xl bg-[var(--sun)]/15 text-[var(--sun)]">
+              <MessageSquarePlus size={16} />
+            </span>
+            <span className="text-sm font-semibold">{t("feedback.cta")}</span>
+          </div>
+          <span className="text-xs text-primary font-medium">{t("common.open")}</span>
+        </button>
+      </div>
+
+              </AccordionContent>
+            </AccordionItem>
+          </Accordion>
+          {(isAdmin || profile?.role === "partner") && (
+            <div className="pb-2">
+      {isAdmin && (
+        <div className="mx-5 mt-3">
+          <Link to="/admin" className="flex items-center justify-between rounded-2xl bg-card p-3 shadow-card">
+            <div className="flex items-center gap-3">
+              <span className="relative grid h-9 w-9 place-items-center rounded-xl bg-primary/10 text-primary">
+                <ShieldCheck size={16} />
+                {pendingApprovals.total > 0 && (
+                  <span className="absolute -right-1 -top-1 grid h-4 min-w-4 place-items-center rounded-full bg-red-500 px-1 text-[9px] font-bold leading-none text-white">
+                    {pendingApprovals.total > 9 ? "9+" : pendingApprovals.total}
+                  </span>
+                )}
+              </span>
+              <div className="flex flex-col">
+                <span className="text-sm font-semibold">{t("admin.openCta")}</span>
+                {pendingApprovals.total > 0 && (
+                  <span className="text-[11px] font-medium text-red-500">
+                    {t("admin.pendingAlert", { count: pendingApprovals.total })}
+                  </span>
+                )}
+              </div>
+            </div>
+            <span className="text-xs text-primary font-medium">{t("common.open")}</span>
+          </Link>
+        </div>
+      )}
+
+      {profile?.role === "partner" && (
+        <div className="mx-5 mt-3">
+          <Link to="/parceiro/painel" className="flex items-center justify-between rounded-2xl bg-card p-3 shadow-card">
+            <div className="flex items-center gap-3">
+              <span className="grid h-9 w-9 place-items-center rounded-xl bg-primary/10 text-primary">
+                <Briefcase size={16} />
+              </span>
+              <span className="text-sm font-semibold">{t("profile.partnerPanel")}</span>
+            </div>
+            <span className="text-xs text-primary font-medium">{t("common.open")}</span>
+
+          </Link>
+        </div>
+      )}
+
+            </div>
+          )}
+          <section className="px-5 pb-8">
         <button
           onClick={handleSignOut}
           className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl border border-border bg-card py-3.5 text-sm font-semibold text-foreground active:scale-[0.98] transition-transform"
         >
           <LogOut size={16} /> {t("profile.signOut")}
         </button>
-      </section>
+          </section>
+        </SheetContent>
+      </Sheet>
+
 
       <Sheet open={openFriendList !== null} onOpenChange={(open) => !open && setOpenFriendList(null)}>
         <SheetContent side="bottom" className="rounded-t-3xl max-h-[80vh] overflow-y-auto">

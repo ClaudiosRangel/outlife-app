@@ -19,11 +19,11 @@ export function StatusBar({ light = false }: { light?: boolean }) {
 
   if (!isPending) {
     // Sem nada real a mostrar: apenas um espaçador leve (mantém o layout).
-    return <div className="pt-2" />;
+    return <div className="pt-safe" />;
   }
 
   return (
-    <div className={`flex items-center justify-end px-6 pt-3 pb-1 text-[12px] font-semibold tracking-tight ${light ? "text-white" : "text-foreground"}`}>
+    <div style={{ paddingTop: "calc(var(--sat) + 0.25rem)" }} className={`flex items-center justify-end px-6 pb-1 text-[12px] font-semibold tracking-tight ${light ? "text-white" : "text-foreground"}`}>
       <span
         className="flex items-center gap-1"
         title={t("activity.syncQueuePending", { count: size })}

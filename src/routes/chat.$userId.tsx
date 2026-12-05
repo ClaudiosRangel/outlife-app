@@ -140,7 +140,7 @@ function ChatPage() {
   const busy = sendMut.isPending || editMut.isPending;
 
   return (
-    <div className="flex h-screen flex-col">
+    <div className="flex h-full min-h-0 flex-col">
       <div className="bg-gradient-forest px-5 pb-3 text-white">
         <StatusBar light />
         <div className="flex items-center gap-3 pt-2">
@@ -223,7 +223,7 @@ function ChatPage() {
           </button>
         </div>
       )}
-      <div className="flex items-center gap-2 border-t border-border bg-card p-3">
+      <div className="flex items-center gap-2 border-t border-border bg-card p-3" style={{ paddingBottom: "calc(var(--sab) + 0.75rem)" }}>
         <Input
           value={text}
           onChange={(e) => setText(e.target.value)}

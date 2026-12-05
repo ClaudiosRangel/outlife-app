@@ -225,6 +225,13 @@ export function CommunityPostCard({
         )}
       </header>
 
+      {/* Toque no texto/métricas de um post de atividade abre a atividade. */}
+      <div
+        role={isActivity && onOpenActivity ? "button" : undefined}
+        tabIndex={isActivity && onOpenActivity ? 0 : undefined}
+        onClick={isActivity && onOpenActivity ? () => onOpenActivity(post.activityId!) : undefined}
+        className={isActivity && onOpenActivity ? "cursor-pointer" : undefined}
+      >
       {/* Descrição destacada (Req 2) */}
       {description && (
         <div className="px-4 pb-2">
@@ -247,6 +254,8 @@ export function CommunityPostCard({
         </div>
       )}
 
+      </div>
+
       {/* Mídias: carrossel mapa/foto/vídeo (Req 5) */}
       {media.length > 0 ? (
         <MediaCarousel
@@ -257,7 +266,11 @@ export function CommunityPostCard({
           mainAriaLabel={t("activity.detailTitle", "Ver atividade")}
         />
       ) : (
-        isActivity && !post.realImg ? (<ActivityRouteMap activityId={post.activityId!} />) : (<SafeImage src={post.img} alt="" fallbackSrc={community1} />)
+        isActivity && !post.realImg ? (
+          <button type="button" className="block w-full" onClick={() => onOpenActivity?.(post.activityId!)} aria-label="Ver atividade">
+            <ActivityRouteMap activityId={post.activityId!} />
+          </button>
+        ) : (<SafeImage src={post.img} alt="" fallbackSrc={community1} />)
       )}
 
       <div className="p-4">

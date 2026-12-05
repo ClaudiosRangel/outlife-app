@@ -170,7 +170,7 @@ function AtividadeConcluida() {
         }
       `}</style>
 
-      <div className="relative z-10 flex min-h-screen flex-col px-6 pb-8 pt-[calc(env(safe-area-inset-top,24px)+24px)]">
+      <div className="relative z-10 flex min-h-screen flex-col px-6 pb-8 pt-6">
         <div className="flex flex-1 flex-col items-center justify-center text-center">
           <div className="grid h-20 w-20 place-items-center rounded-3xl bg-white/15 backdrop-blur">
             <Trophy size={40} className="text-[#facc15]" />

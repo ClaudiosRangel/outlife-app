@@ -3,10 +3,19 @@
 // 20261129100000_engajamento.sql).
 import { supabase } from "@/integrations/supabase/client";
 
+/** Fuso do aparelho (ex.: "Europe/Lisbon"); o servidor valida e cai em Brasília se inválido. */
+export function deviceTimeZone(): string | null {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || null;
+  } catch {
+    return null;
+  }
+}
+
 export type WeekStreak = { weeks: number; this_week: number; at_risk: boolean };
 
 export async function fetchMyWeekStreak(): Promise<WeekStreak> {
-  const { data, error } = await supabase.rpc("my_week_streak" as never);
+  const { data, error } = await supabase.rpc("my_week_streak" as never, { _tz: deviceTimeZone() } as never);
   if (error) throw error;
   const d = (data ?? {}) as Partial<WeekStreak>;
   return { weeks: Number(d.weeks ?? 0), this_week: Number(d.this_week ?? 0), at_risk: !!d.at_risk };
@@ -95,7 +104,7 @@ export type ChallengeRow = {
 };
 
 export async function fetchFriendsChallenge(weekOffset = 0): Promise<ChallengeRow[]> {
-  const { data, error } = await supabase.rpc("friends_week_challenge" as never, { _week_offset: weekOffset } as never);
+  const { data, error } = await supabase.rpc("friends_week_challenge" as never, { _week_offset: weekOffset, _tz: deviceTimeZone() } as never);
   if (error) throw error;
   return ((data ?? []) as ChallengeRow[]).map((r) => ({ ...r, km: Number(r.km), place: Number(r.place) }));
 }

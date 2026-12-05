@@ -4047,7 +4047,15 @@ export async function fetchMyReferralStats(): Promise<ReferralStats> {
 
 /** Dias consecutivos com atividade concluída (a partir de hoje ou ontem). */
 export async function fetchMyActivityStreak(): Promise<number> {
-  const { data, error } = await supabase.rpc("my_activity_streak" as never, {} as never);
+  const { data, error } = await supabase.rpc("my_activity_streak" as never, {
+    _tz: (() => {
+      try {
+        return Intl.DateTimeFormat().resolvedOptions().timeZone || null;
+      } catch {
+        return null;
+      }
+    })(),
+  } as never);
   if (error) throw error;
   return Number(data ?? 0);
 }

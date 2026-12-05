@@ -117,7 +117,7 @@ export function BottomNav() {
   };
 
   return (
-    <nav className="sticky bottom-0 left-0 right-0 z-40 pb-[env(safe-area-inset-bottom)]">
+    <nav className="sticky bottom-0 left-0 right-0 z-40 pb-safe">
       <div className="relative">
         {/* A superfície da barra é um SVG que já vem com a CONCAVIDADE (curva
             côncava) recortada no topo, no centro — onde o botão Gravar se

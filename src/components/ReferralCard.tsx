@@ -6,7 +6,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { Gift, Share2, Copy, Check } from "lucide-react";
+import { UserPlus as Gift, Share2, Copy, Check } from "lucide-react";
 import { toast } from "sonner";
 import { fetchMyReferralStats } from "@/lib/api";
 import { buildAppInviteUrl, buildInviteUrl } from "@/lib/whatsapp-link";
@@ -23,7 +23,6 @@ export function ReferralCard({ inviterName }: { inviterName?: string | null }) {
 
   const code = stats?.code ?? null;
   const total = stats?.total ?? 0;
-  const rewarded = stats?.rewarded ?? 0;
 
   const share = () => {
     const url = buildAppInviteUrl({
@@ -61,17 +60,11 @@ export function ReferralCard({ inviterName }: { inviterName?: string | null }) {
       <div className="overflow-hidden rounded-2xl bg-gradient-forest p-4 text-white shadow-card">
         <div className="flex items-center gap-2">
           <Gift size={18} />
-          <span className="text-sm font-semibold">
-            {t("referral.title", { defaultValue: "Convide amigos e ganhe" })}
-          </span>
+          <span className="text-sm font-semibold">Convide amigos</span>
         </div>
         <p className="mt-1 text-xs text-white/85">
-          {t("referral.subtitle", {
-            defaultValue:
-              "A cada amigo que se cadastrar pelo seu convite, você ganha um cupom de desconto para usar nas lojas dos parceiros.",
-          })}
+          Envie seu código de convite para seus amigos entrarem no OutVitar.
         </p>
-
         {code && (
           <div className="mt-3 flex items-center justify-between rounded-xl bg-white/15 px-3 py-2 backdrop-blur-md">
             <div className="min-w-0">
@@ -106,20 +99,11 @@ export function ReferralCard({ inviterName }: { inviterName?: string | null }) {
           </button>
         </div>
 
-        <div className="mt-3 flex items-center justify-around border-t border-white/15 pt-3 text-center">
-          <div>
-            <div className="text-lg font-bold">{total}</div>
-            <div className="text-[10px] uppercase tracking-wide text-white/70">
-              {t("referral.invited", { defaultValue: "Convidados" })}
-            </div>
-          </div>
-          <div>
-            <div className="text-lg font-bold">{rewarded}</div>
-            <div className="text-[10px] uppercase tracking-wide text-white/70">
-              {t("referral.rewards", { defaultValue: "Cupons ganhos" })}
-            </div>
-          </div>
-        </div>
+        {total > 0 && (
+          <p className="mt-3 border-t border-white/15 pt-3 text-center text-xs text-white/80">
+            {total === 1 ? "1 amigo entrou pelo seu convite" : `${total} amigos entraram pelo seu convite`}
+          </p>
+        )}
       </div>
     </div>
   );

@@ -341,6 +341,36 @@ function AuthedEffects() {
   return null;
 }
 
+// Tema escuro aplicado já na abertura do app (antes só era aplicado ao abrir o
+// Perfil, então o app abria claro). A preferência é a mesma salva no Perfil.
+if (typeof document !== "undefined") {
+  try {
+    if (localStorage.getItem("darkMode") === "true") document.documentElement.classList.add("dark");
+  } catch {
+    /* armazenamento indisponível */
+  }
+}
+
+/**
+ * Telas de tarefa sem barra de baixo (padrão Instagram): conversa, criar
+ * conteúdo, comemoração, pagamento e editores. Função pura.
+ */
+export function hideBottomNavFor(pathname: string): boolean {
+  const prefixes = [
+    "/chat/",
+    "/atividade/concluida/",
+    "/checkout/",
+    "/pagamento/",
+    "/rota-nova",
+    "/segmento/criar",
+    "/segmento/editar/",
+    "/segmento/ir/",
+    "/sugerir-destino",
+    "/a/",
+  ];
+  return prefixes.some((p) => pathname === p.replace(/\/$/, "") || pathname.startsWith(p));
+}
+
 /** Barra inferior: oculta para visitante e nas telas públicas de autenticação. */
 function AuthedBottomNav() {
   const { user, loading } = useAuth();
@@ -348,7 +378,7 @@ function AuthedBottomNav() {
   const hideOnAuthScreens = ["/completar-perfil", "/redefinir-senha", "/email-confirmado"].some(
     (p) => pathname === p || pathname.startsWith(p + "/"),
   );
-  if (loading || !user || hideOnAuthScreens) return null;
+  if (loading || !user || hideOnAuthScreens || hideBottomNavFor(pathname)) return null;
   return <BottomNav />;
 }
 
@@ -392,7 +422,7 @@ function RootComponent() {
             <AuthedBottomNav />
           </div>
           {appVersion && (
-            <div className="pointer-events-none absolute left-0 right-0 top-0 z-50 flex justify-center">
+            <div className="pointer-events-none absolute left-0 right-0 top-0 z-50 flex justify-center" style={{ top: "var(--sat)" }}>
               <span className="rounded-b-md bg-black/60 px-2 py-0.5 text-[10px] text-white">
                 {appVersion}
               </span>

@@ -217,7 +217,7 @@ function CompliancePage() {
   return (
     <div className="bg-background pb-8">
       {/* Header */}
-      <header className="sticky top-0 z-30 border-b border-border bg-card/95 backdrop-blur-xl">
+      <header className="sticky top-0 z-30 border-b border-border bg-card/95 pt-safe backdrop-blur-xl">
         <div className="flex items-center gap-3 px-4 py-3">
           <Link
             to="/marketplace"

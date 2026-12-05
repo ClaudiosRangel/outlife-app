@@ -59,12 +59,19 @@ function fmtDistance(m: number | null) {
   return m < 1000 ? `${m.toFixed(0)} m` : `${(m / 1000).toFixed(1)} km`;
 }
 
-export function ProfileView({ viewedUserId }: { viewedUserId: string }) {
+export function ProfileView({
+  viewedUserId,
+  onOpenFollowList,
+}: {
+  viewedUserId: string;
+  /** Abre a lista de seguidores/seguindo (só no próprio perfil). */
+  onOpenFollowList?: (which: "followers" | "following") => void;
+}) {
   const { t } = useTranslation();
   const { user } = useAuth();
   const navigate = useNavigate();
   const isSelf = !!user && user.id === viewedUserId;
-  const [tab, setTab] = useState<ProfileTab>("atividades");
+  const [tab, setTab] = useState<ProfileTab>("posts");
 
   const { data: profile, isLoading: loadingProfile } = useQuery({
     queryKey: ["public-profile", viewedUserId],
@@ -112,8 +119,8 @@ export function ProfileView({ viewedUserId }: { viewedUserId: string }) {
   const statFollowing = safeCount(profile?.following_count);
 
   const tabs: { key: ProfileTab; icon: typeof Grid3x3; label: string }[] = [
-    { key: "atividades", icon: RouteIcon, label: t("profileView.tabActivities", "Atividades") },
     { key: "posts", icon: Grid3x3, label: t("profileView.tabPosts", "Posts") },
+    { key: "atividades", icon: RouteIcon, label: t("profileView.tabActivities", "Atividades") },
     { key: "conquistas", icon: Trophy, label: t("profileView.tabAchievements", "Conquistas") },
   ];
 
@@ -161,8 +168,12 @@ export function ProfileView({ viewedUserId }: { viewedUserId: string }) {
                 {/* Stats inline estilo Instagram */}
                 <div className="mt-2 flex gap-4 text-xs">
                   <span><b className="text-sm">{statActivities}</b> {t("profileView.activities", "atividades")}</span>
-                  <span><b className="text-sm">{statFollowers}</b> {t("profile.followers", "seguidores")}</span>
-                  <span><b className="text-sm">{statFollowing}</b> {t("profile.following", "seguindo")}</span>
+                  <button type="button" disabled={!onOpenFollowList} onClick={() => onOpenFollowList?.("followers")} className="text-left">
+                    <b className="text-sm">{statFollowers}</b> {t("profile.followers", "seguidores")}
+                  </button>
+                  <button type="button" disabled={!onOpenFollowList} onClick={() => onOpenFollowList?.("following")} className="text-left">
+                    <b className="text-sm">{statFollowing}</b> {t("profile.following", "seguindo")}
+                  </button>
                 </div>
               </>
             )}
@@ -200,25 +211,6 @@ export function ProfileView({ viewedUserId }: { viewedUserId: string }) {
           </button>
         )}
       </div>
-
-      {/* Faixa de conquistas (carrossel) */}
-      {achievements.length > 0 && (
-        <div className="px-5 pt-4">
-          <div className="flex items-center gap-1.5 text-sm font-semibold text-muted-foreground">
-            <Award size={14} className="text-primary" /> {t("profile.achievements", "Conquistas")}
-          </div>
-          <div className="mt-2 flex gap-2 overflow-x-auto scrollbar-hide pb-1">
-            {achievements.map((a) => (
-              <div key={a.id} className="flex min-w-16 flex-col items-center gap-1 rounded-2xl bg-card p-2 shadow-card">
-                <span className="grid h-9 w-9 place-items-center rounded-full bg-[var(--sun)]/15 text-[var(--earth)]">
-                  <Award size={16} />
-                </span>
-                <span className="max-w-16 truncate text-center text-[9px] font-medium">{a.label}</span>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
 
       {/* Abas com ícones */}
       <div className="mt-4 flex border-b border-border px-5">

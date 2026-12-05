@@ -221,3 +221,16 @@
   0% { transform: scale(0.8); opacity: 0.9; }
   100% { transform: scale(1.6); opacity: 0; }
 }
+
+/* Área segura (entalhe/câmera e barra de gestos). Android (Capacitor
+   SystemBars) injeta --safe-area-inset-*; iOS usa env(). */
+:root {
+  --sat: max(var(--safe-area-inset-top, 0px), env(safe-area-inset-top, 0px));
+  --sab: max(var(--safe-area-inset-bottom, 0px), env(safe-area-inset-bottom, 0px));
+}
+.pt-safe {
+  padding-top: calc(var(--sat) + 0.5rem);
+}
+.pb-safe {
+  padding-bottom: var(--sab);
+}
