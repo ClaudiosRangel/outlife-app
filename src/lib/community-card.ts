@@ -12,6 +12,8 @@ export type CardMediaInput = {
   mapSnapshotUrl?: string | null;
   imageUrl?: string | null;
   videoUrl?: string | null;
+  /** Várias fotos/vídeos do post (quando houver, substitui imageUrl/videoUrl). */
+  media?: { type: string; url: string }[] | null;
 };
 
 /**
@@ -21,6 +23,11 @@ export type CardMediaInput = {
 export function buildCardMedia(input: CardMediaInput): CardMedia[] {
   const out: CardMedia[] = [];
   if (input.mapSnapshotUrl) out.push({ kind: "map", url: input.mapSnapshotUrl });
+  const list = (input.media ?? []).filter((m) => m && typeof m.url === "string" && m.url);
+  if (list.length > 0) {
+    for (const m of list) out.push({ kind: m.type === "video" ? "video" : "photo", url: m.url });
+    return out;
+  }
   if (input.imageUrl) out.push({ kind: "photo", url: input.imageUrl });
   if (input.videoUrl) out.push({ kind: "video", url: input.videoUrl });
   return out;

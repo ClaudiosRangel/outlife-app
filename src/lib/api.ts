@@ -697,6 +697,8 @@ export async function createCommunityPost(input: {
   category?: CommunityPostCategory;
   image_url?: string;
   video_url?: string;
+  /** Várias fotos/vídeos na ordem do carrossel (a 1ª é a capa). */
+  media?: { type: "image" | "video"; url: string }[];
 }) {
   const { data: userData } = await supabase.auth.getUser();
   if (!userData.user) throw new Error("Você precisa estar logado para publicar.");
@@ -708,6 +710,7 @@ export async function createCommunityPost(input: {
       category: input.category ?? "outro",
       image_url: input.image_url ?? null,
       video_url: input.video_url ?? null,
+      media: input.media && input.media.length > 0 ? input.media : null,
       author_id: userData.user.id,
     } as never)
     .select("*, author:profiles(full_name, username, avatar_url)")
@@ -2486,7 +2489,7 @@ export type UserPostSummary = {
 export async function fetchUserPostsByAuthor(userId: string, limit = 30): Promise<UserPostSummary[]> {
   const { data, error } = await supabase
     .from("community_posts")
-    .select("id, image_url, video_url, text, category, created_at, activity_id")
+    .select("id, image_url, video_url, text, category, created_at, activity_id, media")
     .eq("author_id", userId)
     .order("created_at", { ascending: false })
     .limit(limit);

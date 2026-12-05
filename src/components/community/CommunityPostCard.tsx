@@ -63,6 +63,8 @@ export type CommunityCardPost = {
   img: string;
   realImg: string | null;
   videoUrl?: string | null;
+  /** Várias fotos/vídeos (carrossel). */
+  media?: { type: string; url: string }[] | null;
   category: string;
   likes: number;
   comments: number;
@@ -180,6 +182,7 @@ export function CommunityPostCard({
     mapSnapshotUrl: isActivity ? act!.mapSnapshotUrl : null,
     imageUrl: post.realImg ?? (isActivity ? act!.imageUrl : null),
     videoUrl: post.videoUrl ?? (isActivity ? act!.videoUrl : null),
+    media: post.media ?? null,
   });
   const poster = post.realImg ?? (isActivity ? act!.mapSnapshotUrl ?? undefined : undefined) ?? undefined;
 

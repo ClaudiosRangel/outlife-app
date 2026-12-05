@@ -339,7 +339,9 @@ function PostsTab({ posts, onOpen }: { posts: UserPostSummary[]; onOpen: (p: Use
             loading="lazy"
             className="h-full w-full object-cover"
           />
-          {p.video_url && (
+          {Array.isArray((p as { media?: unknown[] | null }).media) && ((p as { media?: unknown[] }).media?.length ?? 0) > 1 ? (
+            <span className="absolute right-1 top-1 rounded bg-black/50 px-1 text-[9px] font-bold text-white">❐ {(p as { media?: unknown[] }).media?.length}</span>
+          ) : p.video_url && (
             <span className="absolute right-1 top-1 rounded bg-black/50 px-1 text-[8px] font-bold text-white">▶</span>
           )}
         </button>

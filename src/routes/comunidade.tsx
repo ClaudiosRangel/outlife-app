@@ -65,6 +65,7 @@ import {
 } from "@/lib/api";
 import { fetchReactionSummary, toggleReaction, type ReactionKey, type ReactionSummary } from "@/lib/engagement";
 import CampaignCarousel from "@/components/CampaignCarousel";
+import { MediaPicker, type PickedMedia } from "@/components/community/MediaPicker";
 import {
   CommunityPostCard,
   type CardActivity,
@@ -104,6 +105,7 @@ type UIPost = {
    *  Usada como poster de vídeo e base do banner de compartilhamento — nunca
    *  cai no fallback genérico, para não pôr uma foto que não é do post. */
   realImg: string | null;
+  media?: { type: string; url: string }[] | null;
   /** URL do vídeo do post (Req 1.3/4.4): quando presente, o feed mostra
    *  SafeVideo usando `realImg` como poster (se houver); senão SafeImage. */
   videoUrl?: string | null;
@@ -179,6 +181,7 @@ function toUIPost(p: any): UIPost {
     text: p.text || "",
     img: resolveAsset(p.image_url, community1),
     realImg: p.image_url ? resolveAsset(p.image_url, community1) : null,
+    media: Array.isArray(p.media) ? p.media : null,
     videoUrl: p.video_url ?? null,
     category: (p.category ?? "outro") as CommunityPostCategory,
     likes: p.likes ?? 0,
@@ -401,17 +404,23 @@ export function CommunityFeed({ embedded = false }: { embedded?: boolean }) {
   // antes, o formulário só gerava uma preview local (base64, `handleFile`) e
   // `createCommunityPost` era chamado sem `image_url`. Agora o arquivo real
   // é enviado via `uploadCommunityPostImage` antes de criar o post.
+  const [pickedMedia, setPickedMedia] = useState<PickedMedia[]>([]);
   const createMutation = useMutation({
     mutationFn: async ({
       text,
       place,
       category,
     }: { text: string; place?: string; category: CommunityPostCategory }) => {
-      const image_url = selectedFile ? await uploadCommunityPostImage(selectedFile) : undefined;
-      // Vídeo é enviado ANTES de criar o post; se o upload falhar, a exceção
-      // sobe (onError) e o post não é criado com `video_url` quebrado (Req 3.3).
-      const video_url = selectedVideo ? await uploadCommunityPostVideo(selectedVideo) : undefined;
-      return createCommunityPost({ text, place, category, image_url, video_url });
+      // Envia todas as mídias na ordem escolhida ANTES de criar o post; se um
+      // envio falhar, a exceção sobe e o post não é criado pela metade.
+      const media: { type: "image" | "video"; url: string }[] = [];
+      for (const m of pickedMedia) {
+        const url = m.type === "video" ? await uploadCommunityPostVideo(m.file) : await uploadCommunityPostImage(m.file);
+        media.push({ type: m.type, url });
+      }
+      const image_url = media.find((m) => m.type === "image")?.url;
+      const video_url = media.find((m) => m.type === "video")?.url;
+      return createCommunityPost({ text, place, category, image_url, video_url, media });
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["community-posts"] });
@@ -433,6 +442,8 @@ export function CommunityFeed({ embedded = false }: { embedded?: boolean }) {
     setIsOpen(false);
     clearPreview(); // revoga o Object_URL e limpa preview/arquivo (Req 1.2)
     clearVideo();
+    pickedMedia.forEach((m) => URL.revokeObjectURL(m.preview));
+    setPickedMedia([]);
     setText("");
     setPlace("");
     setCategory("outro");
@@ -775,78 +786,10 @@ export function CommunityFeed({ embedded = false }: { embedded?: boolean }) {
           </SheetHeader>
 
           <div className="space-y-5 py-4">
-            {/* Foto */}
+            {/* Fotos e vídeos: várias da galeria ou direto da câmera */}
             <div>
-              <label className="mb-2 block text-sm font-medium">{t("community.photoLabel")}</label>
-              <button
-                onClick={() => fileRef.current?.click()}
-                className="relative flex w-full flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-border bg-secondary/50 p-6 text-muted-foreground transition-colors hover:bg-secondary active:scale-[0.98]"
-              >
-                {preview ? (
-                  <img
-                    src={preview}
-                    alt="Preview"
-                    className="h-40 w-full rounded-xl object-cover"
-                  />
-                ) : (
-                  <>
-                    <Camera size={28} className="text-muted-foreground" />
-                    <span className="text-sm">{t("community.addPhoto")}</span>
-                    <span className="text-xs text-muted-foreground/70">{t("community.photoHint")}</span>
-                  </>
-                )}
-
-                <input
-                  ref={fileRef}
-                  type="file"
-                  accept="image/jpeg,image/png,image/webp"
-                  className="hidden"
-                  onChange={handleFile}
-                />
-              </button>
-            </div>
-
-            {/* Vídeo (opcional) — limites 30 MB / 60 s validados na seleção.
-                Sem autoplay no preview; preview via Object_URL (nunca base64). */}
-            <div>
-              <label className="mb-2 block text-sm font-medium">{t("community.videoLabel")}</label>
-              <button
-                onClick={() => videoRef.current?.click()}
-                className="relative flex w-full flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-border bg-secondary/50 p-6 text-muted-foreground transition-colors hover:bg-secondary active:scale-[0.98]"
-              >
-                {videoPreview ? (
-                  <video
-                    src={videoPreview}
-                    controls
-                    playsInline
-                    preload="metadata"
-                    className="h-40 w-full rounded-xl object-cover"
-                  />
-                ) : (
-                  <>
-                    <Video size={28} className="text-muted-foreground" />
-                    <span className="text-sm">{t("community.addVideo")}</span>
-                    <span className="text-xs text-muted-foreground/70">{t("community.videoHint")}</span>
-                  </>
-                )}
-
-                <input
-                  ref={videoRef}
-                  type="file"
-                  accept="video/mp4,video/webm,video/quicktime"
-                  className="hidden"
-                  onChange={handleVideoFile}
-                />
-              </button>
-              {videoPreview && (
-                <button
-                  onClick={clearVideo}
-                  type="button"
-                  className="mt-2 text-xs text-muted-foreground underline"
-                >
-                  {t("community.removeVideo")}
-                </button>
-              )}
+              <label className="mb-2 block text-sm font-medium">Fotos e vídeos</label>
+              <MediaPicker items={pickedMedia} onChange={setPickedMedia} />
             </div>
 
             {/* Tipo de publicação */}
