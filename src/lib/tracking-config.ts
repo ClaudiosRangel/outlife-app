@@ -58,13 +58,13 @@ export const MISSING_ACCURACY_POLICY: "accept" | "reject" = "reject";
 export const TRACKING_PROFILES: Record<ActivityType, TrackingProfile> & Record<string, TrackingProfile> = {
   // caminhada: ~1,4 m/s em ritmo normal; teto de 4 m/s (~14 km/h) cobre uma
   // corrida leve. minDistance 1,5m: estritamente < 2m atual sem impedir passos.
-  caminhada: { maxAccuracyMeters: 12, minDistanceMeters: 1.5, maxSpeedMps: 4 },
+  caminhada: { maxAccuracyMeters: 16, minDistanceMeters: 1.5, maxSpeedMps: 4 },
   // pedalada: teto de 25 m/s (~90 km/h) cobre descidas.
   pedalada: { maxAccuracyMeters: 15, minDistanceMeters: 5, maxSpeedMps: 25 },
   // trilha: caminhada em terreno irregular; teto de 6 m/s.
-  trilha: { maxAccuracyMeters: 15, minDistanceMeters: 1.5, maxSpeedMps: 6 },
+  trilha: { maxAccuracyMeters: 18, minDistanceMeters: 1.5, maxSpeedMps: 6 },
   // corrida: amador até ~22 km/h, sprint ~36 km/h; teto 10 m/s.
-  corrida: { maxAccuracyMeters: 12, minDistanceMeters: 2, maxSpeedMps: 10 },
+  corrida: { maxAccuracyMeters: 16, minDistanceMeters: 2, maxSpeedMps: 10 },
   // natação: GPS na água é pior (acurácia até 20 m); nadador < 2 m/s.
   natacao: { maxAccuracyMeters: 20, minDistanceMeters: 2, maxSpeedMps: 3 },
   // remo/caiaque: até ~25 km/h.

@@ -35,6 +35,8 @@ public class LocationTrackingPlugin: CAPPlugin, CAPBridgedPlugin, CLLocationMana
     override public func load() {
         locationManager.delegate = self
         locationManager.desiredAccuracy = kCLLocationAccuracyBest
+        // Atividade física: o iOS ajusta o GPS para caminhada/corrida/pedal.
+        locationManager.activityType = .fitness
         locationManager.allowsBackgroundLocationUpdates = true
         locationManager.pausesLocationUpdatesAutomatically = false
         lastAuthorizationStatus = locationManager.authorizationStatus
@@ -153,11 +155,17 @@ public class LocationTrackingPlugin: CAPPlugin, CAPBridgedPlugin, CLLocationMana
         }
         lastEmittedAt = now
 
+        // Velocidade (Doppler do GPS, m/s) e altitude: sem elas o app não
+        // sabia que a pessoa estava andando com sinal fraco (pausava) e a
+        // elevação ficava sempre vazia no iPhone. -1 = indisponível (igual
+        // ao Android).
         let point: [String: Any] = [
             "lat": location.coordinate.latitude,
             "lng": location.coordinate.longitude,
             "ts": location.timestamp.timeIntervalSince1970 * 1000,
-            "accuracy": location.horizontalAccuracy
+            "accuracy": location.horizontalAccuracy,
+            "speed": location.speedAccuracy >= 0 && location.speed >= 0 ? location.speed : -1,
+            "altitude": location.verticalAccuracy > 0 ? location.altitude : -1
         ]
         notifyListeners("locationUpdate", data: point)
     }

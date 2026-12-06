@@ -28,6 +28,7 @@ import {
   movingCredit,
   NO_SIGNAL_PAUSE_MS,
   stopRadiusFor,
+  TIMING_MAX_ACCURACY_M,
   trimWindow,
   type WindowSample,
 } from "@/lib/auto-pause";
@@ -262,8 +263,11 @@ function useActivityTrackerCore() {
     const type = activityTypeRef.current;
     const baseProfile = getProfile(type as ActivityType | null);
     const acc = sample.accuracy;
-    // Leitura com precisão pior que o limite da modalidade é ignorada.
-    if (acc == null || !Number.isFinite(acc) || acc > baseProfile.maxAccuracyMeters) return;
+    // Para TEMPO e decisão de parada vale uma precisão mais folgada (sinal
+    // fraco no iPhone fica entre 15 e 30 m); a DISTÂNCIA continua exigindo o
+    // limite da modalidade (validatePoint, mais abaixo).
+    if (acc == null || !Number.isFinite(acc) || acc > TIMING_MAX_ACCURACY_M) return;
+    const sensorSpeed = sample.speed != null && Number.isFinite(sample.speed) && sample.speed >= 0 ? sample.speed : null;
 
     const good = { lat: sample.lat, lng: sample.lng, ts: sample.ts };
     lastGoodWallRef.current = Date.now();
@@ -272,8 +276,8 @@ function useActivityTrackerCore() {
     if (breakNextRef.current) {
       breakNextRef.current = false;
       prevGoodRef.current = good;
-      stopWindowRef.current = [{ ...good, accuracy: acc, credited: 0 }];
-      lastAcceptedRef.current = good;
+      stopWindowRef.current = [{ ...good, accuracy: acc, credited: 0, speed: sensorSpeed }];
+      if (acc <= baseProfile.maxAccuracyMeters) lastAcceptedRef.current = good;
       speedWindowRef.current = [];
       return;
     }
@@ -289,13 +293,17 @@ function useActivityTrackerCore() {
     }
     prevGoodRef.current = good;
     if (sample.ts > (prevGood?.ts ?? 0)) {
-      stopWindowRef.current = trimWindow([...stopWindowRef.current, { ...good, accuracy: acc, credited }], sample.ts);
+      stopWindowRef.current = trimWindow(
+        [...stopWindowRef.current, { ...good, accuracy: acc, credited, speed: sensorSpeed }],
+        sample.ts,
+      );
     }
 
-    // 2) Parado ou em movimento? Deslocamento líquido em 15 s (estilo Strava).
+    // 2) Parado ou em movimento? Velocidade do GPS + deslocamento em 15 s
+    // (estilo Strava: só pausa com a pessoa realmente parada).
     const win = stopWindowRef.current;
     const radius = stopRadiusFor(type, win.map((w) => w.accuracy));
-    const stationary = isStationary(win, radius);
+    const stationary = isStationary(win, radius, type);
     if (stationary && !autoPausedRef.current) {
       // Confirmou parada: os 15 s parados não contam como movimento.
       durationRef.current = Math.max(0, durationRef.current - creditedInWindow(win));
@@ -317,6 +325,7 @@ function useActivityTrackerCore() {
     // 3) Trajeto e distância: só em movimento, e com deslocamento mínimo maior
     // quando o GPS está impreciso (evita somar o "tremor").
     if (autoPausedRef.current) return;
+    if (acc > baseProfile.maxAccuracyMeters) return;
     const profile = {
       ...baseProfile,
       minDistanceMeters: Math.max(baseProfile.minDistanceMeters, acc * 0.5),

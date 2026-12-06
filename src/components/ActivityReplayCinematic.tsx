@@ -125,7 +125,10 @@ export default function ActivityReplayCinematic({
       </MapContainer>
 
       {/* Métricas sobrepostas no topo (animando) */}
-      <div className="pointer-events-none absolute inset-x-0 top-0 z-[3100] bg-gradient-to-b from-black/75 to-transparent px-5 pb-10 pt-[env(safe-area-inset-top,20px)]">
+      <div
+        className="pointer-events-none absolute inset-x-0 top-0 z-[3100] bg-gradient-to-b from-black/75 to-transparent px-5 pb-10"
+        style={{ paddingTop: "calc(var(--sat, 0px) + 0.5rem)" }}
+      >
         <div className="flex items-start justify-between pt-3">
           <div>
             <div className="text-xs font-semibold uppercase tracking-[0.2em] text-white/70">OUTVITAR</div>

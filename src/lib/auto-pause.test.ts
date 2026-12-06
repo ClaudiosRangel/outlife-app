@@ -34,6 +34,16 @@ describe("auto-pausa estilo Strava", () => {
     expect(isStationary(series(20, 0.5), stopRadiusFor("trilha", [4]))).toBe(false);
   });
 
+  it("andando com sinal fraco (posição tremendo, sem deslocar) não pausa se o GPS mostra velocidade", () => {
+    const win = series(20, 0, 2).map((s) => ({ ...s, speed: 1.3 }));
+    expect(isStationary(win, stopRadiusFor("caminhada", [4]), "caminhada")).toBe(false);
+  });
+
+  it("parado com posição tremendo muito, mas velocidade ~0 no GPS = parado", () => {
+    const win = series(20, 0, 9).map((s) => ({ ...s, speed: 0.1 }));
+    expect(isStationary(win, stopRadiusFor("caminhada", [20]), "caminhada")).toBe(true);
+  });
+
   it("sem 15 s de histórico nunca pausa", () => {
     expect(isStationary(series(10, 0), 5)).toBe(false);
   });

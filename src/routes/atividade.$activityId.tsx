@@ -346,83 +346,73 @@ function ActivityDetailPage() {
         )}
       </div>
 
-      <div className="mx-5 mt-4 grid grid-cols-3 gap-2">
-        <div className="rounded-2xl bg-card p-3 shadow-card text-center">
-          <Clock size={16} className="mx-auto text-primary" />
-          <div className="mt-1 font-display text-base font-semibold tabular-nums">
-            {formatDuration(activity?.duration_seconds ?? null)}
-          </div>
-          <div className="text-[10px] text-muted-foreground">
-            {t("activity.movingTime", { defaultValue: "Em movimento" })}
-          </div>
-        </div>
-        <div className="rounded-2xl bg-card p-3 shadow-card text-center">
-          <RouteIcon size={16} className="mx-auto text-primary" />
-          <div className="mt-1 font-display text-base font-semibold tabular-nums">
-            {formatDistance(activity?.distance_meters ?? null)}
-          </div>
-          <div className="text-[10px] text-muted-foreground">{t("activity.metrics.distance")}</div>
-        </div>
-        <div className="rounded-2xl bg-card p-3 shadow-card text-center">
-          <Calendar size={16} className="mx-auto text-primary" />
-          <div className="mt-1 font-display text-xs font-semibold">
-            {activity?.start_time
-              ? new Date(activity.start_time).toLocaleDateString(i18n.language)
+      {/* Resumo: um cartão só, com os números principais em destaque e os
+          complementares abaixo (antes eram 7 cartões soltos). */}
+      {!isLoading && activity && (
+        <div className="mx-5 mt-4 rounded-2xl bg-card p-4 shadow-card">
+          <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+            <Calendar size={13} />
+            {activity.start_time
+              ? new Date(activity.start_time).toLocaleString(i18n.language, {
+                  day: "2-digit",
+                  month: "2-digit",
+                  year: "numeric",
+                  hour: "2-digit",
+                  minute: "2-digit",
+                })
               : "—"}
           </div>
-          <div className="text-[10px] text-muted-foreground">{t("activity.metrics.date")}</div>
+          <div className="mt-3 grid grid-cols-3 gap-2 text-center">
+            <SummaryStat value={formatDistance(activity.distance_meters ?? null)} label={t("activity.metrics.distance")} big />
+            <SummaryStat
+              value={formatDuration(activity.duration_seconds ?? null)}
+              label={t("activity.movingTime", { defaultValue: "Em movimento" })}
+              big
+            />
+            {paceUnitFor(activity.activity_type) ? (
+              <SummaryStat value={finalMetrics.averagePaceLabel ?? "—"} label={t("activity.metrics.pace")} big />
+            ) : (
+              <SummaryStat
+                value={finalMetrics.averageSpeedKmh ? `${finalMetrics.averageSpeedKmh} km/h` : "—"}
+                label={t("activity.metrics.speed")}
+                big
+              />
+            )}
+          </div>
+          <div className="mt-3 grid grid-cols-3 gap-2 border-t border-border pt-3 text-center">
+            {paceUnitFor(activity.activity_type) ? (
+              <SummaryStat
+                value={finalMetrics.averageSpeedKmh ? `${finalMetrics.averageSpeedKmh} km/h` : "—"}
+                label={t("activity.metrics.speed")}
+              />
+            ) : (
+              <span />
+            )}
+            <SummaryStat
+              value={activity.elapsed_seconds != null ? formatDuration(activity.elapsed_seconds) : "—"}
+              label={t("activity.elapsedTime", { defaultValue: "Tempo total" })}
+            />
+            <SummaryStat value={elevLabel} label={t("activity.metrics.elevation")} />
+          </div>
         </div>
-      </div>
+      )}
 
-      {!isLoading && activity && (
-        <div className="mx-5 mt-2 grid grid-cols-2 gap-2">
-          <div
-            className={`rounded-2xl bg-card p-3 shadow-card text-center ${
-              paceUnitFor(activity.activity_type) ? "" : "col-span-2"
-            }`}
-          >
-            <div className="text-[11px] uppercase tracking-widest text-muted-foreground">
-              {t("activity.metrics.speed")}
-            </div>
-            <div className="mt-1 font-display text-lg font-semibold text-primary tabular-nums">
-              {finalMetrics.averageSpeedKmh ? `${finalMetrics.averageSpeedKmh} km/h` : "—"}
-            </div>
-          </div>
-          {/* Pace só nas modalidades a pé (bike usa velocidade média). */}
-          {paceUnitFor(activity.activity_type) && (
-            <div className="rounded-2xl bg-card p-3 shadow-card text-center">
-              <div className="text-[11px] uppercase tracking-widest text-muted-foreground">
-                {t("activity.metrics.pace")}
-              </div>
-              <div className="mt-1 font-display text-lg font-semibold text-primary tabular-nums">
-                {finalMetrics.averagePaceLabel ?? "—"}
-              </div>
-            </div>
-          )}
-          {/* Requirement 1.2/1.3: card de Elevação (Elevation_Gain) — exibe
-              "<inteiro>m" quando > 0 e "—" quando ausente/zero, nunca NaN. */}
-          <div className="col-span-2 rounded-2xl bg-card p-3 shadow-card text-center">
-            <Mountain size={16} className="mx-auto text-primary" />
-            <div className="mt-1 text-[11px] uppercase tracking-widest text-muted-foreground">
-              {t("activity.metrics.elevation")}
-            </div>
-            <div className="mt-1 font-display text-lg font-semibold text-primary tabular-nums">
-              {elevLabel}
-            </div>
-          </div>
-          {/* Tempo total (Elapsed_Time), informativo — só quando persistido
-              (atividades anteriores à feature têm elapsed_seconds null). */}
-          {activity.elapsed_seconds != null && (
-            <div className="col-span-2 rounded-2xl bg-card p-3 shadow-card text-center">
-              <Clock size={16} className="mx-auto text-primary" />
-              <div className="mt-1 text-[11px] uppercase tracking-widest text-muted-foreground">
-                {t("activity.elapsedTime", { defaultValue: "Tempo total" })}
-              </div>
-              <div className="mt-1 font-display text-lg font-semibold text-primary tabular-nums">
-                {formatDuration(activity.elapsed_seconds)}
-              </div>
-            </div>
-          )}
+      {/* Descrição e foto opcionais adicionadas ao finalizar o
+          rastreamento (ver `atividade.rastrear.tsx`). Só exibidas quando
+          presentes. */}
+      {activity?.image_url && (
+        <div className="mx-5 mt-4">
+          <img
+            src={activity.image_url}
+            alt=""
+            loading="lazy"
+            className="h-56 w-full rounded-2xl object-cover shadow-card"
+          />
+        </div>
+      )}
+      {activity?.description && (
+        <div className="mx-5 mt-4 rounded-2xl bg-card p-4 shadow-card">
+          <p className="text-sm leading-relaxed text-foreground/90">{activity.description}</p>
         </div>
       )}
 
@@ -430,7 +420,7 @@ function ActivityDetailPage() {
           demais métricas/descrição/foto quando presente e carregável;
           quando ausente ou o carregamento falhar, simplesmente não
           renderiza nada aqui, sem mensagem de erro. */}
-      {activity?.map_snapshot_url && !mapSnapshotLoadFailed && (
+      {activity?.map_snapshot_url && !mapSnapshotLoadFailed && coords.length < 2 && (
         <div className="mx-5 mt-4">
           <img
             src={activity.map_snapshot_url}
@@ -471,52 +461,6 @@ function ActivityDetailPage() {
         >
           <img src={photoViewer} alt="" className="max-h-full max-w-full rounded-xl object-contain" />
         </button>
-      )}
-
-      {/* Ponto 2: o dono pode trocar/definir a imagem da atividade. */}
-      {!isLoading && isOwner && (
-        <div className="mx-5 mt-4">
-          <input
-            ref={imageInputRef}
-            type="file"
-            accept="image/jpeg,image/png,image/webp"
-            className="hidden"
-            onChange={(e) => {
-              const f = e.target.files?.[0];
-              if (f) changeImageMut.mutate(f);
-              e.currentTarget.value = "";
-            }}
-          />
-          <Button
-            variant="outline"
-            className="h-11 w-full rounded-2xl"
-            onClick={() => imageInputRef.current?.click()}
-            disabled={changeImageMut.isPending}
-          >
-            {changeImageMut.isPending ? <Loader2 size={16} className="animate-spin" /> : <ImagePlus size={16} />}
-            {activity?.image_url
-              ? t("activity.changeImage", { defaultValue: "Trocar imagem" })
-              : t("activity.addImage", { defaultValue: "Adicionar imagem" })}
-          </Button>
-          {/* Criar segmento do trajeto (spec segmentos) */}
-          <Button
-            variant="outline"
-            className="mt-2 h-11 w-full rounded-2xl"
-            onClick={() => createSegmentMut.mutate()}
-            disabled={createSegmentMut.isPending}
-          >
-            {createSegmentMut.isPending ? <Loader2 size={16} className="animate-spin" /> : <Flag size={16} />}
-            {t("segments.createFromActivity", { defaultValue: "Criar segmento deste trajeto" })}
-          </Button>
-          {/* Criar segmento marcando início/fim no mapa (spec segmentos) */}
-          <Button
-            variant="outline"
-            className="mt-2 h-11 w-full rounded-2xl"
-            onClick={() => navigate({ to: "/segmento/criar" })}
-          >
-            <Flag size={16} /> {t("segments.createOnMap", { defaultValue: "Criar segmento no mapa" })}
-          </Button>
-        </div>
       )}
 
       {/* Requirement 7.1/7.4/7.5: ação de compartilhar o Share_Banner_Image
@@ -619,6 +563,61 @@ function ActivityDetailPage() {
         </div>
       )}
 
+      {/* Ferramentas do dono, recolhidas para não poluir a tela. */}
+      {!isLoading && isOwner && (
+        <details className="mx-5 mt-6 rounded-2xl bg-card px-4 py-3 shadow-card">
+          <summary className="cursor-pointer text-sm font-semibold text-foreground">
+            {t("activity.moreOptions", { defaultValue: "Mais opções" })}
+          </summary>
+      {/* Ponto 2: o dono pode trocar/definir a imagem da atividade. */}
+      {!isLoading && isOwner && (
+        <div className="mx-5 mt-4">
+          <input
+            ref={imageInputRef}
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            className="hidden"
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              if (f) changeImageMut.mutate(f);
+              e.currentTarget.value = "";
+            }}
+          />
+          <Button
+            variant="outline"
+            className="h-11 w-full rounded-2xl"
+            onClick={() => imageInputRef.current?.click()}
+            disabled={changeImageMut.isPending}
+          >
+            {changeImageMut.isPending ? <Loader2 size={16} className="animate-spin" /> : <ImagePlus size={16} />}
+            {activity?.image_url
+              ? t("activity.changeImage", { defaultValue: "Trocar imagem" })
+              : t("activity.addImage", { defaultValue: "Adicionar imagem" })}
+          </Button>
+          {/* Criar segmento do trajeto (spec segmentos) */}
+          <Button
+            variant="outline"
+            className="mt-2 h-11 w-full rounded-2xl"
+            onClick={() => createSegmentMut.mutate()}
+            disabled={createSegmentMut.isPending}
+          >
+            {createSegmentMut.isPending ? <Loader2 size={16} className="animate-spin" /> : <Flag size={16} />}
+            {t("segments.createFromActivity", { defaultValue: "Criar segmento deste trajeto" })}
+          </Button>
+          {/* Criar segmento marcando início/fim no mapa (spec segmentos) */}
+          <Button
+            variant="outline"
+            className="mt-2 h-11 w-full rounded-2xl"
+            onClick={() => navigate({ to: "/segmento/criar" })}
+          >
+            <Flag size={16} /> {t("segments.createOnMap", { defaultValue: "Criar segmento no mapa" })}
+          </Button>
+        </div>
+      )}
+
+        </details>
+      )}
+
       {/* Overlays full-screen (lazy) */}
       {cinematicOpen && coords.length >= 2 && (
         <Suspense fallback={null}>
@@ -650,24 +649,18 @@ function ActivityDetailPage() {
         </Suspense>
       )}
 
-      {/* Descrição e foto opcionais adicionadas ao finalizar o
-          rastreamento (ver `atividade.rastrear.tsx`). Só exibidas quando
-          presentes. */}
-      {activity?.image_url && (
-        <div className="mx-5 mt-4">
-          <img
-            src={activity.image_url}
-            alt=""
-            loading="lazy"
-            className="h-56 w-full rounded-2xl object-cover shadow-card"
-          />
-        </div>
-      )}
-      {activity?.description && (
-        <div className="mx-5 mt-4 rounded-2xl bg-card p-4 shadow-card">
-          <p className="text-sm leading-relaxed text-foreground/90">{activity.description}</p>
-        </div>
-      )}
+    </div>
+  );
+}
+
+/** Número do resumo da atividade (valor em cima, rótulo embaixo). */
+function SummaryStat({ value, label, big = false }: { value: string; label: string; big?: boolean }) {
+  return (
+    <div className="min-w-0">
+      <div className={`truncate font-display font-semibold tabular-nums text-foreground ${big ? "text-xl" : "text-sm"}`}>
+        {value}
+      </div>
+      <div className="mt-0.5 text-[10px] uppercase tracking-wider text-muted-foreground">{label}</div>
     </div>
   );
 }

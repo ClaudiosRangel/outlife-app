@@ -8,14 +8,39 @@
 import { haversineMeters } from "@/lib/haversine";
 import { movingMinSpeedFor } from "@/lib/activity-duration";
 
-export type WindowSample = { lat: number; lng: number; ts: number; accuracy: number | null; credited: number };
+export type WindowSample = {
+  lat: number;
+  lng: number;
+  ts: number;
+  accuracy: number | null;
+  credited: number;
+  /** Velocidade Doppler do GPS (m/s); null quando o aparelho não informa. */
+  speed?: number | null;
+};
+
+/**
+ * Precisão máxima (m) para uma leitura contar no TEMPO e na decisão de parada.
+ * É mais folgada que a da distância: com sinal fraco (cidade, mata) o iPhone
+ * fica entre 15 e 30 m, e descartar essas leituras fazia o app pausar com a
+ * pessoa andando. A distância continua usando o limite da modalidade.
+ */
+export const TIMING_MAX_ACCURACY_M = 30;
+
+/**
+ * Velocidade do GPS (m/s) a partir da qual a pessoa está CLARAMENTE em
+ * movimento: o dobro do limite de movimento da modalidade, mínimo 0,5 m/s
+ * (parado, a velocidade Doppler oscila perto de zero).
+ */
+export function clearlyMovingSpeedFor(activityType: string | null | undefined): number {
+  return Math.max(0.5, movingMinSpeedFor(activityType) * 2);
+}
 
 /** Janela usada para decidir parada (ms). */
 export const STOP_WINDOW_MS = 15_000;
 /** Intervalo entre leituras até o qual o tempo conta direto como movimento (s). */
 export const CONTINUOUS_GAP_S = 10;
 /** Sem leitura boa por este tempo (ms), considera parado (túnel, sem sinal). */
-export const NO_SIGNAL_PAUSE_MS = 20_000;
+export const NO_SIGNAL_PAUSE_MS = 30_000;
 
 /** Raio (m) dentro do qual a pessoa é considerada parada, por modalidade. */
 const STOP_RADIUS: Record<string, { base: number; cap: number }> = {
@@ -49,21 +74,37 @@ export function trimWindow(win: WindowSample[], nowTs: number): WindowSample[] {
 }
 
 /**
- * true quando, nos últimos 15 s, todas as leituras ficaram dentro do raio de
- * parada em torno da leitura mais recente. Sem 15 s de histórico ainda, false.
+ * Parado nos últimos 15 s? (Sem 15 s de histórico ainda, false.)
+ *
+ * - Se o GPS mostrou velocidade de quem está claramente andando em qualquer
+ *   leitura da janela → em movimento (nunca pausa andando).
+ * - Se todas as leituras trazem velocidade e todas estão abaixo do limite de
+ *   movimento → parado (mesmo que a posição "trema" com sinal fraco).
+ * - Sem velocidade: parado quando todas as leituras ficaram dentro do raio de
+ *   parada em torno da mais recente.
  */
-export function isStationary(win: WindowSample[], radiusM: number): boolean {
+export function isStationary(
+  win: WindowSample[],
+  radiusM: number,
+  activityType?: string | null,
+): boolean {
   if (win.length < 2) return false;
   const last = win[win.length - 1];
   const start = last.ts - STOP_WINDOW_MS;
   // Precisa de histórico cobrindo a janela inteira.
   if (win[0].ts > start) return false;
+  const inWin: WindowSample[] = [];
   for (let i = win.length - 1; i >= 0; i--) {
-    const s = win[i];
-    if (haversineMeters(s, last) > radiusM) return false;
-    if (s.ts <= start) break;
+    inWin.push(win[i]);
+    if (win[i].ts <= start) break;
   }
-  return true;
+  const moving = clearlyMovingSpeedFor(activityType);
+  if (inWin.some((s) => s.speed != null && s.speed >= moving)) return false;
+  const minSpeed = movingMinSpeedFor(activityType);
+  if (inWin.every((s) => s.speed != null && s.speed >= 0) && inWin.every((s) => (s.speed as number) < minSpeed)) {
+    return true;
+  }
+  return inWin.every((s) => haversineMeters(s, last) <= radiusM);
 }
 
 /** Segundos creditados nos últimos 15 s (para descontar ao confirmar a parada). */

@@ -234,3 +234,10 @@
 .pb-safe {
   padding-bottom: var(--sab);
 }
+/* App nativo: sem zoom por toque duplo nem ajuste automático de fonte (no
+   iPhone a página ampliava sozinha e escondia botões como o "X"). */
+html {
+  touch-action: manipulation;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}

@@ -26,6 +26,7 @@ import {
   Trophy,
   Crown,
   Medal,
+  X,
 } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import {
@@ -72,6 +73,8 @@ export function ProfileView({
   const navigate = useNavigate();
   const isSelf = !!user && user.id === viewedUserId;
   const [tab, setTab] = useState<ProfileTab>("posts");
+  // Foto do perfil em tela cheia (toque no avatar).
+  const [avatarOpen, setAvatarOpen] = useState(false);
 
   const { data: profile, isLoading: loadingProfile } = useQuery({
     queryKey: ["public-profile", viewedUserId],
@@ -126,6 +129,30 @@ export function ProfileView({
 
   return (
     <div>
+      {avatarOpen && profile?.avatar_url && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          onClick={() => setAvatarOpen(false)}
+          className="fixed inset-0 z-[3000] flex items-center justify-center bg-black/95 p-4"
+        >
+          <button
+            type="button"
+            onClick={() => setAvatarOpen(false)}
+            aria-label={t("common.close", "Fechar")}
+            className="absolute right-4 grid h-11 w-11 place-items-center rounded-full bg-white/15 text-white backdrop-blur active:scale-95"
+            style={{ top: "calc(var(--sat, 0px) + 0.75rem)" }}
+          >
+            <X size={20} />
+          </button>
+          <img
+            src={profile.avatar_url}
+            alt={profile.full_name ?? ""}
+            onClick={(e) => e.stopPropagation()}
+            className="max-h-[80vh] w-full max-w-md rounded-2xl object-contain"
+          />
+        </div>
+      )}
       {/* HERO */}
       <div className="relative bg-gradient-forest px-5 pb-6 pt-2 text-white">
         <div className="flex items-start gap-4">
@@ -138,11 +165,18 @@ export function ProfileView({
                   : "rounded-full p-[3px] ring-2 ring-white/20"
               }
             >
-              <img
-                src={resolveAsset(profile?.avatar_url, avatarFallback)}
-                alt={profile?.full_name ?? ""}
-                className="h-20 w-20 rounded-full border-2 border-[var(--forest-deep)] object-cover"
-              />
+              <button
+                type="button"
+                onClick={() => profile?.avatar_url && setAvatarOpen(true)}
+                aria-label={t("profileView.viewPhoto", "Ver foto")}
+                className="block rounded-full active:scale-95"
+              >
+                <img
+                  src={resolveAsset(profile?.avatar_url, avatarFallback)}
+                  alt={profile?.full_name ?? ""}
+                  className="h-20 w-20 rounded-full border-2 border-[var(--forest-deep)] object-cover"
+                />
+              </button>
             </div>
             {isLive && (
               <span className="absolute -bottom-1 left-1/2 -translate-x-1/2 rounded-full bg-red-500 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wide">
