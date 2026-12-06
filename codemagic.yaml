@@ -19,6 +19,7 @@ workflows:
       #   - VITE_SUPABASE_PROJECT_ID
       #   - VITE_MAPBOX_TOKEN          (pk. público do Mapbox)
       #   - VITE_SENTRY_DSN            (opcional)
+      #   - GOOGLE_SERVICE_INFO_PLIST  (base64 do GoogleService-Info.plist, push iOS)
       # Essas VITE_* precisam existir no ambiente ANTES do `npm run build:native`,
       # pois o Vite as embute no bundle em BUILD TIME. Sem elas, o app abre e
       # mostra "Algo deu errado" (o cliente Supabase lança erro de env ausente).
@@ -72,6 +73,23 @@ workflows:
           fi
           npm run build:native
 
+      - name: Firebase iOS (GoogleService-Info.plist para o push)
+        script: |
+          # O arquivo fica fora do git (.gitignore). Vem da variavel secreta
+          # GOOGLE_SERVICE_INFO_PLIST (conteudo do arquivo em base64, grupo
+          # "appstore"). O projeto Xcode referencia o arquivo: sem ele o build
+          # falha, entao avisa cedo com mensagem clara.
+          PLIST=ios/App/App/GoogleService-Info.plist
+          if [ -f "$PLIST" ]; then
+            echo "GoogleService-Info.plist ja presente."
+          elif [ -n "$GOOGLE_SERVICE_INFO_PLIST" ]; then
+            echo "$GOOGLE_SERVICE_INFO_PLIST" | base64 --decode > "$PLIST"
+            echo "GoogleService-Info.plist criado a partir da variavel."
+          else
+            echo "ERRO: defina GOOGLE_SERVICE_INFO_PLIST (base64 do arquivo) no grupo 'appstore'."
+            exit 1
+          fi
+          /usr/libexec/PlistBuddy -c "Print :BUNDLE_ID" "$PLIST"
       - name: Garantir plataforma iOS e sincronizar Capacitor
         script: |
           if [ ! -d "ios/App" ]; then

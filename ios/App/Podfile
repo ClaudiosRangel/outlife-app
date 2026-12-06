@@ -20,6 +20,9 @@ end
 target 'App' do
   capacitor_pods
   # Add your Pods here
+  # Push no iPhone pelo Firebase: converte o token da Apple (APNs) em token
+  # FCM, que é o que o servidor usa para enviar (mesmo caminho do Android).
+  pod 'FirebaseMessaging'
 end
 
 post_install do |installer|
