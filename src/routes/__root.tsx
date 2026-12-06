@@ -150,6 +150,20 @@ function RootShell({ children }: { children: React.ReactNode }) {
 function useRegisterServiceWorker() {
   useEffect(() => {
     if (typeof window === "undefined" || !("serviceWorker" in navigator)) return;
+    // App nativo: as telas vêm do APK, o service worker do site não serve e
+    // pode atrapalhar o carregamento depois de uma atualização. Remove os que
+    // versões antigas registraram e não registra de novo.
+    if (Capacitor.isNativePlatform()) {
+      void navigator.serviceWorker
+        .getRegistrations()
+        .then((regs) => Promise.all(regs.map((r) => r.unregister())))
+        .catch(() => {});
+      void caches
+        ?.keys()
+        .then((keys) => Promise.all(keys.map((k) => caches.delete(k))))
+        .catch(() => {});
+      return;
+    }
     navigator.serviceWorker.register("/sw.js").catch(() => {
       // Falha no registro não deve impedir o carregamento normal do app.
     });

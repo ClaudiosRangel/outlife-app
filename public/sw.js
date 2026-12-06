@@ -35,7 +35,14 @@ self.addEventListener('activate', (event) => {
   );
 });
 
+// Dentro do app (Android/iPhone) as telas vêm do próprio APK, servidas em
+// https://localhost. O service worker é só do site: no app ele não intercepta
+// nada (antes podia responder com erro e o app abria em "net::ERR_FAILED").
+const IS_NATIVE_SHELL =
+  self.location.hostname === 'localhost' || self.location.protocol === 'capacitor:';
+
 self.addEventListener('fetch', (event) => {
+  if (IS_NATIVE_SHELL) return;
   // Cache-first apenas para GET; qualquer outro método (POST/PUT/etc, ex:
   // chamadas ao Supabase) passa direto para a rede, sem interferência.
   if (event.request.method !== 'GET') {
