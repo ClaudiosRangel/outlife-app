@@ -6,7 +6,6 @@ import { toast } from "sonner";
 import { useTranslation } from "react-i18next";
 import { useAuth } from "@/hooks/use-auth";
 import { useActivityTracker } from "@/hooks/use-activity-tracker";
-import { useLiveActivityPublisher } from "@/hooks/use-live-activity-publisher";
 import { useQuery } from "@tanstack/react-query";
 import {
   startActivity,
@@ -137,12 +136,8 @@ function TrackActivityPage() {
   // posição já capturada pelo tracker (não abre um segundo watchPosition) e só
   // publica quando status === 'tracking' e o modo != 'none' (respeitando o
   // consentimento configurado pelo usuário).
-  useLiveActivityPublisher({
-    status: tracker.autoPaused ? "tracking" : tracker.status,
-    currentPos: tracker.currentPos,
-    sharingMode,
-    permissionDenied: tracker.permissionDenied,
-  });
+  // A publicação da posição ao vivo para os amigos roda na raiz do app
+  // (LiveActivityPublisherEffect em __root), para continuar mesmo fora desta tela.
 
   // Activity_Type selecionado antes de iniciar o rastreamento (Requirement
   // 4.1/4.2/4.3). Usa o valor restaurado do tracker quando disponível.
@@ -376,6 +371,10 @@ function TrackActivityPage() {
   useEffect(() => {
     if (preStart === "calibrating") void tracker.warmUp();
   }, [preStart]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Saiu da tela na calibração: desliga o aquecimento (nunca afeta uma
+  // gravação em andamento — o rastreador agora vive na raiz do app).
+  const endWarmUpRef = useRef(tracker.endWarmUp);
+  useEffect(() => () => endWarmUpRef.current(), []);
   useEffect(() => {
     if (preStart !== "countdown") return;
     if (countdown <= 0) {

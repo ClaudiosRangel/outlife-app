@@ -56,6 +56,8 @@ export type ActivePersisted = {
    * antigos sem o campo derivam o total do span dos pontos.
    */
   startedAt?: number | null;
+  /** Pausa feita pelo usuário (ao reabrir o app continua pausada). */
+  manualPaused?: boolean;
 };
 
 /**

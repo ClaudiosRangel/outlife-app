@@ -62,7 +62,7 @@ import {
 import { classifyLevel, levelProgress, type UserLevel } from "@/lib/user-level";
 import { ReferralCard } from "@/components/ReferralCard";
 import type { ActivityType } from "@/lib/activity-metrics";
-import { Activity as ActivityIcon, Clock, Route as RouteIcon } from "lucide-react";
+import { Activity as ActivityIcon, ArrowLeft as MenuBackIcon, Clock, Route as RouteIcon } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ChecklistCreateDialog } from "@/components/ChecklistCreateDialog";
@@ -402,9 +402,20 @@ function Profile() {
 
       {/* Menu com tudo que é configuração e "minhas coisas", agrupado. */}
       <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
-        <SheetContent side="right" className="w-full overflow-y-auto p-0 sm:max-w-md">
-          <SheetHeader className="px-5 pt-safe pb-2">
-            <SheetTitle className="font-display text-left">Menu</SheetTitle>
+        <SheetContent side="right" hideClose className="w-full overflow-y-auto p-0 sm:max-w-md">
+          {/* Voltar como nas outras telas, abaixo da barra de status. */}
+          <SheetHeader className="px-5 pb-2" style={{ paddingTop: "calc(var(--sat, 0px) + 1rem)" }}>
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                onClick={() => setMenuOpen(false)}
+                aria-label={t("common.back", { defaultValue: "Voltar" })}
+                className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-secondary text-foreground active:scale-95"
+              >
+                <MenuBackIcon size={18} />
+              </button>
+              <SheetTitle className="font-display text-left">Menu</SheetTitle>
+            </div>
           </SheetHeader>
           <Accordion type="multiple" defaultValue={["coisas"]} className="pb-4">
             <AccordionItem value="coisas" className="border-border">

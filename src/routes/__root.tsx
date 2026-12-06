@@ -1,5 +1,5 @@
 import { createRootRouteWithContext, HeadContent, Link, Outlet, Scripts, useLocation, useRouter } from "@tanstack/react-router";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { Analytics } from "@vercel/analytics/react";
 import { Toaster } from "sonner";
 import { useEffect, useState } from "react";
@@ -15,6 +15,10 @@ import { supabase } from "@/integrations/supabase/client";
 import { registerPushNotificationTapNavigation } from "@/lib/push-registration";
 import { useLocalPushNotifications } from "@/hooks/use-local-push";
 import { useRegisterPush } from "@/hooks/use-register-push";
+import { ActivityTrackerProvider, useActivityTracker } from "@/hooks/use-activity-tracker";
+import { useLiveActivityPublisher } from "@/hooks/use-live-activity-publisher";
+import { useAppBadge } from "@/hooks/use-app-badge";
+import { fetchMyProfile, type LocationSharingMode } from "@/lib/api";
 import { parseDeepLink } from "@/lib/deep-link";
 import { BrandSplash } from "@/components/BrandSplash";
 import { LegalGate } from "@/components/LegalGate";
@@ -338,7 +342,30 @@ function useDeepLinkNavigation() {
 function AuthedEffects() {
   useRegisterPush();
   useLocalPushNotifications();
+  useAppBadge();
+  useLiveActivityPublisherEffect();
   return null;
+}
+
+/**
+ * Publica a posição ao vivo para os amigos enquanto há gravação, em qualquer
+ * tela (antes só rodava com a tela de gravação aberta).
+ */
+function useLiveActivityPublisherEffect() {
+  const { user } = useAuth();
+  const tracker = useActivityTracker();
+  const { data: myProfile } = useQuery({
+    queryKey: ["my-profile", user?.id],
+    queryFn: fetchMyProfile,
+    enabled: !!user,
+  });
+  const sharingMode = (myProfile?.location_sharing_mode as LocationSharingMode | undefined) ?? undefined;
+  useLiveActivityPublisher({
+    status: tracker.autoPaused ? "tracking" : tracker.status,
+    currentPos: tracker.currentPos,
+    sharingMode,
+    permissionDenied: tracker.permissionDenied,
+  });
 }
 
 // Tema escuro aplicado já na abertura do app (antes só era aplicado ao abrir o
@@ -395,6 +422,8 @@ function RootComponent() {
       {/* Splash de marca (logo grande + slogan) ao abrir o app. */}
       <BrandSplash />
       <AuthProvider>
+      {/* Rastreador de atividade na raiz: a gravação não para ao trocar de tela. */}
+      <ActivityTrackerProvider>
         {/* Efeitos que dependem do usuário autenticado precisam rodar DENTRO
             do AuthProvider (senão useAuth() sempre vê user=null). Registro de
             push (FCM/APNs) + notificação local por polling ficam aqui. */}
@@ -442,6 +471,7 @@ function RootComponent() {
          * (Requirement 9.4).
          */}
         <Analytics />
+      </ActivityTrackerProvider>
       </AuthProvider>
     </QueryClientProvider>
   );

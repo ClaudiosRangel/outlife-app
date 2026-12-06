@@ -123,6 +123,9 @@ function RotaNovaScreen() {
   useEffect(() => {
     if (preStart === "calibrating") void tracker.warmUp();
   }, [preStart]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Saiu da tela na calibração: desliga o aquecimento do GPS.
+  const endWarmUpRef = useRef(tracker.endWarmUp);
+  useEffect(() => () => endWarmUpRef.current(), []);
   useEffect(() => {
     if (preStart !== "countdown") return;
     if (countdown <= 0) {

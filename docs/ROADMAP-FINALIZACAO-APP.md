@@ -15,6 +15,26 @@
 > 5. **SOS**: botão no mapa com confirmação → RPC `set_sos` (força 'amigos') + `notify_friends_sos` (notificação 'sos' + push). Marcador vermelho pulsante, faixa vermelha em todas as telas; só o dono desliga. Migration `20261122100000_presence-sos.sql` aplicada 2× + reload (item 57).
 > **Limite:** presença só com app aberto (em 2º plano só durante atividade gravada). **FALTA:** push na main e teste no aparelho com dois amigos.
 
+> **🛰️ GRAVAÇÃO CONFIÁVEL + CONTADOR NO ÍCONE + MENU (06/12/2026, APK 08:30, 11,3 MB):**
+> 1. **Gravação parava ao sair da tela (causa raiz):** o rastreador vivia na tela Gravar; ao ir ao Início/chat/
+>    notificação o hook desmontava e chamava `stopTracking()` (GPS nativo + notificação "Rastreamento ativo"
+>    desligados). Agora `ActivityTrackerProvider` na raiz (`__root`) — grava em qualquer tela. Publicação ao
+>    vivo para amigos também foi para a raiz. Calibração desliga o aquecimento ao sair da tela.
+> 2. **Auto-pausa e tempo em movimento estilo Strava** (`src/lib/auto-pause.ts`, 8 testes): parada = todas as
+>    leituras dos últimos 15 s dentro de um raio por modalidade (5–20 m, cresce com GPS ruim); ao confirmar, os
+>    15 s parados saem do tempo. Tempo em movimento somado pelos HORÁRIOS das leituras (não por cronômetro JS, que
+>    congela em 2º plano) → o tempo da tela é o mesmo salvo. Parado não soma distância; deslocamento mínimo
+>    cresce com a imprecisão. Sem leitura boa por 20 s = pausa.
+> 3. **Pausa manual:** GPS nativo segue ligado (notificação fica), nada conta; ao retomar não soma o que andou
+>    pausado; pausada continua pausada ao reabrir o app (`manualPaused` salvo).
+> 4. **Contador no ícone:** `useAppBadge` (`@capawesome/capacitor-badge` 8.0.4) = notificações + mensagens não
+>    lidas, atualiza a cada 30 s/ao voltar. Servidor: migration `20261205100000_push-badge-real.sql` (item 69,
+>    **NÃO aplicada** — o push mandava badge 0 sempre, o que zerava o ícone no iPhone).
+> 5. **iOS push:** `AppDelegate` passa a repassar o token APNs ao Capacitor. Ainda falta Firebase iOS
+>    (`GoogleService-Info.plist` + chave APNs no Firebase) para o push chegar no iPhone.
+> 6. **Menu do Perfil:** "X" sob a barra de status em todas as folhas laterais; Menu com seta de voltar.
+> **FALTA:** aplicar a migration 69; rodar `scripts/diag-push.mjs` (tokens/envios do push); testar no aparelho.
+
 > **📸 TELAS SEPARADAS + POSTS MULTIMÍDIA + FOTOS NO PERCURSO (27/11/2026, APK 11,3 MB) — migrations itens 66–68:**
 > 1. **Etapas 1–2 (`2f188a8`):** tema escuro aplicado na abertura (index.html + `__root`), área segura
 >    (`--sat`/`--sab`, `.pt-safe`/`.pb-safe`), barra de baixo oculta em chat/criação/checkout; toque no post abre a

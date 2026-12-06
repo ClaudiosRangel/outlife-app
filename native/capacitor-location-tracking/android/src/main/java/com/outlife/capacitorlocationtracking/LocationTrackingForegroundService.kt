@@ -122,8 +122,8 @@ class LocationTrackingForegroundService : Service() {
         }
 
         return NotificationCompat.Builder(this, CHANNEL_ID)
-            .setContentTitle("Rastreamento ativo")
-            .setContentText("O Outlife está registrando sua atividade em segundo plano.")
+            .setContentTitle("OutVitar gravando sua atividade")
+            .setContentText("A gravação continua com a tela apagada ou em outro app.")
             .setSmallIcon(android.R.drawable.ic_menu_mylocation)
             .setOngoing(true)
             .setContentIntent(contentIntent)

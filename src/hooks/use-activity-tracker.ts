@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { createContext, createElement, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { Capacitor, type PluginListenerHandle } from "@capacitor/core";
 import { LocationTracking } from "@outlife/capacitor-location-tracking";
 import { haversineMeters } from "@/lib/haversine";
@@ -21,7 +21,16 @@ import {
   pushElevationSample,
   type ElevationGainState,
 } from "@/lib/elevation-gain";
-import { elapsedTotalSeconds, movingMinSpeedFor, movingTimeFromPoints, movingTimeSeconds } from "@/lib/activity-duration";
+import { elapsedTotalSeconds } from "@/lib/activity-duration";
+import {
+  creditedInWindow,
+  isStationary,
+  movingCredit,
+  NO_SIGNAL_PAUSE_MS,
+  stopRadiusFor,
+  trimWindow,
+  type WindowSample,
+} from "@/lib/auto-pause";
 import {
   loadActive,
   saveActive,
@@ -32,8 +41,49 @@ import {
 export type TrackPoint = { lat: number; lng: number; ts: number; alt?: number; speed?: number };
 export type TrackerStatus = "idle" | "tracking" | "paused" | "saving";
 
-export function useActivityTracker() {
-  const [status, setStatus] = useState<TrackerStatus>("idle");
+/**
+ * O rastreador vive na RAIZ do app (ActivityTrackerProvider), não na tela de
+ * gravação. Antes ele morava na tela: ao sair dela (Início, chat, tocar numa
+ * notificação) o hook desmontava e desligava o GPS nativo e a notificação de
+ * "Rastreamento ativo" — a gravação parava até a pessoa voltar. Agora a
+ * gravação segue enquanto o app existir, em qualquer tela (como no Strava).
+ */
+type ActivityTracker = ReturnType<typeof useActivityTrackerCore>;
+const ActivityTrackerContext = createContext<ActivityTracker | null>(null);
+
+export function ActivityTrackerProvider({ children }: { children: ReactNode }) {
+  const tracker = useActivityTrackerCore();
+  return createElement(ActivityTrackerContext.Provider, { value: tracker }, children);
+}
+
+export function useActivityTracker(): ActivityTracker {
+  const ctx = useContext(ActivityTrackerContext);
+  if (!ctx) throw new Error("useActivityTracker precisa do ActivityTrackerProvider na raiz do app.");
+  return ctx;
+}
+
+function useActivityTrackerCore() {
+  const [status, setStatusState] = useState<TrackerStatus>("idle");
+  // Espelho síncrono do status para os callbacks de GPS (que não re-renderizam).
+  const statusRef = useRef<TrackerStatus>("idle");
+  const setStatus = useCallback((next: TrackerStatus | ((prev: TrackerStatus) => TrackerStatus)) => {
+    setStatusState((prev) => {
+      const value = typeof next === "function" ? next(prev) : next;
+      statusRef.current = value;
+      return value;
+    });
+  }, []);
+  // Pausa feita pelo usuário (botão). O GPS nativo continua ligado (notificação
+  // fica, retomada instantânea), mas as leituras não contam.
+  const manualPausedRef = useRef(false);
+  // Após retomar, a próxima leitura só vira referência (não soma distância nem
+  // tempo do que aconteceu durante a pausa).
+  const breakNextRef = useRef(false);
+  // Janela das últimas leituras boas (decisão de parada, estilo Strava).
+  const stopWindowRef = useRef<WindowSample[]>([]);
+  // Última leitura boa (base do tempo em movimento) e quando chegou (relógio).
+  const prevGoodRef = useRef<{ lat: number; lng: number; ts: number } | null>(null);
+  const lastGoodWallRef = useRef(0);
   const [points, setPoints] = useState<TrackPoint[]>([]);
   const [distance, setDistance] = useState(0);
   const [duration, setDuration] = useState(0);
@@ -119,6 +169,7 @@ export function useActivityTracker() {
       activityId: activityIdRef.current,
       activityType: activityTypeRef.current,
       startedAt: startedAtRef.current,
+      manualPaused: manualPausedRef.current,
     };
     void saveActive(payload);
   }, []);
@@ -193,7 +244,8 @@ export function useActivityTracker() {
       signalAccuraciesRef.current = pushAccuracy(signalAccuraciesRef.current, sample.accuracy);
     }
 
-    // Posição exibida no mapa acompanha o usuário mesmo em rejeição (Req 3.7).
+    // Posição exibida no mapa acompanha o usuário sempre (Req 3.7), inclusive
+    // pausado.
     const displayPt: TrackPoint = {
       lat: sample.lat,
       lng: sample.lng,
@@ -203,15 +255,78 @@ export function useActivityTracker() {
     };
     setCurrentPos(displayPt);
 
-    const profile = getProfile(activityTypeRef.current as ActivityType | null);
+    // Pausa manual (ou fora de gravação): nada conta.
+    const st = statusRef.current;
+    if (manualPausedRef.current || st === "idle" || st === "saving") return;
+
+    const type = activityTypeRef.current;
+    const baseProfile = getProfile(type as ActivityType | null);
+    const acc = sample.accuracy;
+    // Leitura com precisão pior que o limite da modalidade é ignorada.
+    if (acc == null || !Number.isFinite(acc) || acc > baseProfile.maxAccuracyMeters) return;
+
+    const good = { lat: sample.lat, lng: sample.lng, ts: sample.ts };
+    lastGoodWallRef.current = Date.now();
+
+    // Retomada da pausa manual: esta leitura só vira o novo ponto de partida.
+    if (breakNextRef.current) {
+      breakNextRef.current = false;
+      prevGoodRef.current = good;
+      stopWindowRef.current = [{ ...good, accuracy: acc, credited: 0 }];
+      lastAcceptedRef.current = good;
+      speedWindowRef.current = [];
+      return;
+    }
+
+    // 1) Tempo em movimento pelos horários das leituras (não por cronômetro em
+    // JS, que congela com o app em 2º plano). Assim o tempo da tela e o salvo
+    // são o mesmo número.
+    const prevGood = prevGoodRef.current;
+    let credited = 0;
+    if (prevGood && !autoPausedRef.current) {
+      credited = movingCredit(prevGood, good, type);
+      durationRef.current += credited;
+    }
+    prevGoodRef.current = good;
+    if (sample.ts > (prevGood?.ts ?? 0)) {
+      stopWindowRef.current = trimWindow([...stopWindowRef.current, { ...good, accuracy: acc, credited }], sample.ts);
+    }
+
+    // 2) Parado ou em movimento? Deslocamento líquido em 15 s (estilo Strava).
+    const win = stopWindowRef.current;
+    const radius = stopRadiusFor(type, win.map((w) => w.accuracy));
+    const stationary = isStationary(win, radius);
+    if (stationary && !autoPausedRef.current) {
+      // Confirmou parada: os 15 s parados não contam como movimento.
+      durationRef.current = Math.max(0, durationRef.current - creditedInWindow(win));
+      for (const w of win) w.credited = 0;
+      autoPausedRef.current = true;
+      setAutoPaused(true);
+      setStatus("paused");
+      setSmoothedSpeed(0);
+      persist("paused");
+    } else if (!stationary && autoPausedRef.current) {
+      // Voltou a se mover: conta o trecho desde a última leitura.
+      autoPausedRef.current = false;
+      setAutoPaused(false);
+      setStatus("tracking");
+      if (prevGood) durationRef.current += movingCredit(prevGood, good, type);
+    }
+    setDuration(Math.round(durationRef.current));
+
+    // 3) Trajeto e distância: só em movimento, e com deslocamento mínimo maior
+    // quando o GPS está impreciso (evita somar o "tremor").
+    if (autoPausedRef.current) return;
+    const profile = {
+      ...baseProfile,
+      minDistanceMeters: Math.max(baseProfile.minDistanceMeters, acc * 0.5),
+    };
     const res = validatePoint(
       sample,
       { lastAccepted: lastAcceptedRef.current },
       profile,
       MISSING_ACCURACY_POLICY,
     );
-
-    // Amostra rejeitada: referência e agregados intactos (Req 1.1, 2.3, 3.1).
     if (!res.accepted) return;
 
     const prev = lastAcceptedRef.current;
@@ -224,14 +339,10 @@ export function useActivityTracker() {
     };
 
     if (prev) {
-      // Distância só entre Accepted_Points (Req 4.1, 7.2, Property 10).
       distanceRef.current += haversineMeters(prev, acceptedPt);
       setDistance(distanceRef.current);
-      // Elevation gain (altimetria) — método Strava para GPS sem barômetro:
-      // altitude suavizada por média móvel + histerese com threshold de 10m
-      // de subida sustentada (`src/lib/elevation-gain.ts`), descartando
-      // altitude de pontos com baixa acurácia horizontal. Substitui o antigo
-      // "soma toda subida > 2m", que acumulava o ruído do GPS e superestimava.
+      // Elevation gain (altimetria) — método Strava para GPS sem barômetro
+      // (`src/lib/elevation-gain.ts`).
       const nextElevState = pushElevationSample(elevationStateRef.current, {
         altitude: sample.altitude,
         accuracy: sample.accuracy,
@@ -243,26 +354,12 @@ export function useActivityTracker() {
       elevationStateRef.current = nextElevState;
     }
 
-    // Auto-resume se estava em auto-pause (movimento detectado).
     lastMovementTsRef.current = Date.now();
-    if (autoPausedRef.current) {
-      autoPausedRef.current = false;
-      setAutoPaused(false);
-      setStatus("tracking");
-      if (!timerRef.current) {
-        timerRef.current = setInterval(() => {
-          durationRef.current += 1;
-          setDuration(durationRef.current);
-        }, 1000);
-      }
-    }
-
-    // Atualiza a referência de validação SOMENTE em accept (Req 2.7/3.6).
-    lastAcceptedRef.current = { lat: sample.lat, lng: sample.lng, ts: sample.ts };
+    lastAcceptedRef.current = good;
     pointsRef.current = [...pointsRef.current, acceptedPt];
     setPoints(pointsRef.current);
     speedWindowRef.current = pushWindow(speedWindowRef.current, acceptedPt);
-  }, []);
+  }, [persist, setStatus]);
 
   const startWatch = useCallback(() => {
     // Requirement 2.5: dentro do Outlife_Native_Shell, a captura usa o
@@ -305,10 +402,18 @@ export function useActivityTracker() {
     );
   }, [ingestSample]);
 
+  // Atualiza a tela 1x/s. O tempo em movimento é calculado pelos horários das
+  // leituras de GPS (ingestSample); este relógio só suaviza a exibição entre
+  // uma leitura e outra (no máximo 3 s à frente da última leitura boa).
   const startTimer = useCallback(() => {
+    if (timerRef.current) clearInterval(timerRef.current);
     timerRef.current = setInterval(() => {
-      durationRef.current += 1;
-      setDuration(durationRef.current);
+      const moving =
+        statusRef.current === "tracking" && !autoPausedRef.current && !manualPausedRef.current;
+      const ahead = moving && lastGoodWallRef.current
+        ? Math.min(3, Math.max(0, (Date.now() - lastGoodWallRef.current) / 1000))
+        : 0;
+      setDuration(Math.round(durationRef.current + ahead));
     }, 1000);
   }, []);
 
@@ -384,7 +489,17 @@ export function useActivityTracker() {
         setDistance(p.distance);
         setDuration(restoredDuration);
         setElevationGain(restoredElevationGain);
-        setStatus("tracking");
+        // Base do tempo em movimento: o trecho entre o último ponto salvo e a
+        // próxima leitura só conta se a pessoa de fato se deslocou.
+        prevGoodRef.current = lastPt ? { lat: lastPt.lat, lng: lastPt.lng, ts: lastPt.ts } : null;
+        stopWindowRef.current = [];
+        lastGoodWallRef.current = 0;
+        // Pausa manual continua pausada ao reabrir o app.
+        manualPausedRef.current = p.manualPaused === true;
+        breakNextRef.current = p.manualPaused === true;
+        autoPausedRef.current = false;
+        setAutoPaused(false);
+        setStatus(manualPausedRef.current ? "paused" : "tracking");
         startWatch();
         startTimer();
         return;
@@ -449,7 +564,9 @@ export function useActivityTracker() {
       navigator.geolocation.clearWatch(warmWatchIdRef.current);
       warmWatchIdRef.current = null;
     }
-    if (!keepNative && Capacitor.isNativePlatform()) void LocationTracking.stopTracking();
+    // Nunca desliga o GPS de uma gravação em andamento.
+    const recording = statusRef.current === "tracking" || statusRef.current === "paused";
+    if (!keepNative && !recording && Capacitor.isNativePlatform()) void LocationTracking.stopTracking();
     setWarmingUp(false);
   }, []);
 
@@ -494,6 +611,11 @@ export function useActivityTracker() {
     startedAtRef.current = Date.now();
     autoPausedRef.current = false;
     setAutoPaused(false);
+    manualPausedRef.current = false;
+    breakNextRef.current = false;
+    prevGoodRef.current = null;
+    stopWindowRef.current = [];
+    lastGoodWallRef.current = 0;
     // Reset da filtragem/velocidade/sinal (spec rastreamento-preciso-gps).
     lastAcceptedRef.current = null;
     speedWindowRef.current = [];
@@ -515,24 +637,33 @@ export function useActivityTracker() {
     return true;
   }, [startTimer, startWatch]);
 
+  // Pausa manual: o GPS nativo CONTINUA ligado (notificação de rastreamento
+  // fica visível e a retomada é instantânea), mas nada conta até retomar.
   const pause = useCallback(() => {
-    stopWatch();
-    stopTimer();
+    manualPausedRef.current = true;
     // Ação manual tem precedência sobre o auto-pause (Requirement 3.4/3.5).
     autoPausedRef.current = false;
     setAutoPaused(false);
     setStatus("paused");
+    setSmoothedSpeed(0);
+    setDuration(Math.round(durationRef.current));
     persist("paused");
-  }, [persist]);
+  }, [persist, setStatus]);
 
   const resume = useCallback(() => {
+    manualPausedRef.current = false;
     // Ação manual tem precedência sobre o auto-pause (Requirement 3.5).
     autoPausedRef.current = false;
     setAutoPaused(false);
+    // O que andou durante a pausa não entra (nem distância, nem tempo).
+    breakNextRef.current = true;
     setStatus("tracking");
-    startWatch();
+    if (Capacitor.isNativePlatform() ? !nativeListenerRef.current : watchIdRef.current == null) {
+      startWatch();
+    }
     startTimer();
-  }, [startTimer, startWatch]);
+    persist("tracking");
+  }, [persist, setStatus, startTimer, startWatch]);
 
   const discard = useCallback(() => {
     stopWatch();
@@ -555,11 +686,18 @@ export function useActivityTracker() {
     setElevationGain(0);
     setSmoothedSpeed(null);
     setGpsSignalState("aquisitando");
+    manualPausedRef.current = false;
+    breakNextRef.current = false;
+    prevGoodRef.current = null;
+    stopWindowRef.current = [];
+    // O rastreador vive na raiz: limpa o tipo para o seletor abrir de novo.
+    activityTypeRef.current = null;
+    activityIdRef.current = null;
     setStatus("idle");
     setHasOrphan(false);
     setOrphanUnrecoverable(false);
     void clearActive();
-  }, []);
+  }, [setStatus]);
 
   const restoreOrphan = useCallback(async () => {
     const p = await loadActive();
@@ -572,6 +710,15 @@ export function useActivityTracker() {
     setPoints(p.points);
     setDistance(p.distance);
     setDuration(p.duration);
+    activityIdRef.current = p.activityId ?? activityIdRef.current;
+    activityTypeRef.current = p.activityType ?? activityTypeRef.current;
+    startedAtRef.current = p.startedAt ?? p.points[0]?.ts ?? null;
+    const lastPt = p.points[p.points.length - 1];
+    lastAcceptedRef.current = lastPt ? { lat: lastPt.lat, lng: lastPt.lng, ts: lastPt.ts } : null;
+    prevGoodRef.current = lastAcceptedRef.current;
+    // Recuperada como pausa manual: ao retomar, começa do ponto atual.
+    manualPausedRef.current = true;
+    breakNextRef.current = true;
     setStatus("paused");
     setHasOrphan(false);
     setOrphanUnrecoverable(false);
@@ -601,10 +748,11 @@ export function useActivityTracker() {
     // anterior que somava relógio), que gerava velocidade/ritmo incoerentes.
     // Com pontos suficientes, o tempo em movimento vem dos próprios pontos (paradas não contam,
     // mesmo com o app aberto); o timer só é usado quando não há trajeto.
-    const durationFinal =
-      pointsRef.current.length >= 2
-        ? Math.min(movingTimeFromPoints(pointsRef.current, movingMinSpeedFor(activityTypeRef.current)), elapsedFinal)
-        : movingTimeSeconds(durationRef.current, pointsRef.current, elapsedFinal);
+    // O tempo em movimento é o MESMO que estava na tela: somado pelos horários
+    // das leituras, sem as paradas (auto-pausa) e sem a pausa manual.
+    const durationFinal = Math.min(Math.round(durationRef.current), elapsedFinal);
+    manualPausedRef.current = false;
+    breakNextRef.current = false;
     return {
       route,
       distance: distanceRef.current,
@@ -631,9 +779,17 @@ export function useActivityTracker() {
     setElevationGain(0);
     setSmoothedSpeed(null);
     setGpsSignalState("aquisitando");
+    manualPausedRef.current = false;
+    breakNextRef.current = false;
+    prevGoodRef.current = null;
+    stopWindowRef.current = [];
+    activityTypeRef.current = null;
+    activityIdRef.current = null;
+    autoPausedRef.current = false;
+    setAutoPaused(false);
     setStatus("idle");
     void clearActive();
-  }, []);
+  }, [setStatus]);
 
   // Location_Persistence_Checkpoint: dispara a cada 10s ou 50m percorridos
   // (shouldCheckpoint, Requirement 3.1), independente da fonte dos pontos
@@ -659,25 +815,25 @@ export function useActivityTracker() {
   // pausa o timer automaticamente (como o Strava). O GPS continua captando
   // pontos — ao detectar movimento novamente, retoma o timer
   // automaticamente (ver lógica em startWatch acima).
+  // A auto-pausa por parada é decidida em ingestSample (deslocamento em 15 s).
+  // Aqui só o caso sem leituras boas (túnel, sinal perdido): o tempo para de
+  // contar e a tela mostra pausa; volta sozinho quando o sinal retorna e a
+  // pessoa estiver se movendo.
   useEffect(() => {
     if (status !== "tracking") return;
-    const AUTO_PAUSE_THRESHOLD_MS = 15_000;
     const interval = setInterval(() => {
-      const sinceLastMove = Date.now() - lastMovementTsRef.current;
-      if (sinceLastMove >= AUTO_PAUSE_THRESHOLD_MS && !autoPausedRef.current) {
+      if (manualPausedRef.current || autoPausedRef.current) return;
+      const last = lastGoodWallRef.current;
+      if (last && Date.now() - last >= NO_SIGNAL_PAUSE_MS) {
         autoPausedRef.current = true;
         setAutoPaused(true);
         setStatus("paused");
-        // Para o timer mas NÃO o GPS — continua escutando pontos
-        if (timerRef.current) {
-          clearInterval(timerRef.current);
-          timerRef.current = null;
-        }
+        setSmoothedSpeed(0);
         persist("paused");
       }
     }, 5000);
     return () => clearInterval(interval);
-  }, [status, persist]);
+  }, [status, persist, setStatus]);
 
   // Recálculo de Smoothed_Speed e GPS_Signal_State a cada 1s (spec
   // rastreamento-preciso-gps, Req 4 e 6). Evita re-render por ponto e aplica

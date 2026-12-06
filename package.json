@@ -23,6 +23,7 @@
     "@capacitor/core": "8.4.2",
     "@capacitor/ios": "8.4.2",
     "@capacitor/push-notifications": "8.1.2",
+    "@capawesome/capacitor-badge": "8.0.4",
     "@hookform/resolvers": "^5.2.2",
     "@outlife/capacitor-location-tracking": "file:./native/capacitor-location-tracking",
     "@radix-ui/react-accordion": "^1.2.12",
