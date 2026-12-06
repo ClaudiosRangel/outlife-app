@@ -1,7 +1,7 @@
 import { createRootRouteWithContext, HeadContent, Link, Outlet, Scripts, useLocation, useRouter } from "@tanstack/react-router";
 import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { Analytics } from "@vercel/analytics/react";
-import { Toaster } from "sonner";
+import { Toaster, toast } from "sonner";
 import { useEffect, useState } from "react";
 import { reportErrorToSentry } from "@/lib/report-error-client";
 import appCss from "../styles.css?url";
@@ -12,7 +12,7 @@ import { App } from "@capacitor/app";
 import { AuthProvider, useAuth } from "@/hooks/use-auth";
 import { AuthGate } from "@/components/AuthGate";
 import { supabase } from "@/integrations/supabase/client";
-import { registerPushNotificationTapNavigation } from "@/lib/push-registration";
+import { onForegroundPush, registerPushNotificationTapNavigation } from "@/lib/push-registration";
 import { useLocalPushNotifications } from "@/hooks/use-local-push";
 import { useRegisterPush } from "@/hooks/use-register-push";
 import { ActivityTrackerProvider, useActivityTracker } from "@/hooks/use-activity-tracker";
@@ -222,9 +222,19 @@ function useServiceWorkerNotificationNavigation() {
  */
 function useNativePushNotificationNavigation() {
   const router = useRouter();
+  const { queryClient } = Route.useRouteContext();
   useEffect(() => {
     registerPushNotificationTapNavigation((url) => router.navigate({ to: url }));
-  }, [router]);
+    // App aberto: mostra o push como aviso e atualiza contador/listas na hora.
+    onForegroundPush((title, body) => {
+      toast(title, {
+        description: body,
+        action: { label: "Ver", onClick: () => router.navigate({ to: "/notificacoes" }) },
+      });
+      void queryClient.invalidateQueries({ queryKey: ["notifications"] });
+      void queryClient.invalidateQueries({ queryKey: ["unread-messages-count"] });
+    });
+  }, [router, queryClient]);
 }
 
 /**

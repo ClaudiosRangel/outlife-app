@@ -41,6 +41,18 @@ export function registerPushNotificationTapNavigation(navigate: (url: string) =>
   });
 }
 
+/**
+ * Push recebido com o app ABERTO: o Android não mostra na bandeja nesse caso
+ * (o sistema entrega direto ao app). Repassa título/texto para o app exibir
+ * um aviso e atualizar o contador na hora.
+ */
+export function onForegroundPush(cb: (title: string, body: string) => void): void {
+  if (!Capacitor.isNativePlatform()) return;
+  PushNotifications.addListener("pushNotificationReceived", (n) => {
+    cb(n.title ?? "OutVitar", n.body ?? "");
+  });
+}
+
 // URL absoluta da API (endpoints server-side na Vercel). Dentro do
 // Outlife_Native_Shell (Capacitor), o WebView serve os arquivos de
 // `https://localhost`, então um fetch relativo (`/api/...`) iria para o

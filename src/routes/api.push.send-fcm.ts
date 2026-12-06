@@ -90,7 +90,30 @@ async function sendFcmPush(
       },
     }),
   });
-  if (!response.ok) throw new Error(`FCM error: ${response.status} ${await response.text()}`);
+  if (!response.ok) {
+    const text = await response.text();
+    // Token que não existe mais (app reinstalado/atualizado gerou outro): o
+    // Firebase responde 404 UNREGISTERED. Desativa para não tentar de novo.
+    if (response.status === 404 || /UNREGISTERED|NotRegistered/i.test(text)) {
+      throw new TokenUnregisteredError(text);
+    }
+    throw new Error(`FCM error: ${response.status} ${text}`);
+  }
+}
+
+class TokenUnregisteredError extends Error {}
+
+/** Marca o token como inativo (nunca apaga: preserva histórico). */
+async function deactivateToken(token: string): Promise<void> {
+  try {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    await supabaseAdmin
+      .from("native_push_tokens" as never)
+      .update({ is_active: false, updated_at: new Date().toISOString() } as never)
+      .eq("token", token);
+  } catch {
+    /* sem acesso ao banco: segue */
+  }
 }
 
 function getNotificationContent(type: string): { title: string; body: string } {
@@ -131,6 +154,10 @@ export const Route = createFileRoute("/api/push/send-fcm")({
           await sendFcmPush(sa, body.token, title, notifBody, body.badge);
           return Response.json({ ok: true }, { headers: CORS_HEADERS });
         } catch (err) {
+          if (err instanceof TokenUnregisteredError) {
+            await deactivateToken(body.token);
+            return Response.json({ ok: false, deactivated: true }, { status: 410, headers: CORS_HEADERS });
+          }
           const message = err instanceof Error ? err.message : String(err);
           return Response.json({ error: message }, { status: 500, headers: CORS_HEADERS });
         }
