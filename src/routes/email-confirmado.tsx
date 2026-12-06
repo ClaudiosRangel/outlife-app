@@ -60,8 +60,8 @@ function EmailConfirmado() {
         <p className="mt-3 max-w-xs text-sm text-muted-foreground">
           {failed
             ? t(
-                "auth.emailLinkInvalidBody",
-                "Abra o app OutVitar e entre com seu login. Se precisar, solicite um novo e-mail de confirmação.",
+                "auth.emailLinkInvalidBody2",
+                "Se você já tinha tocado neste link antes, seu e-mail provavelmente JÁ está confirmado: tente entrar no app. Se o app disser que falta confirmar, toque em Reenviar e abra o e-mail mais recente (o link anterior deixa de valer).",
               )
             : t(
                 "auth.emailConfirmedBody",

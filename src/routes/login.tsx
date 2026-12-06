@@ -17,6 +17,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { getAuthRedirectUrl } from "@/lib/auth-redirect";
 import { useTranslation } from "react-i18next";
 import { redeemPendingReferral } from "@/lib/referral";
+import { normalizeEmail, resendConfirmationEmail } from "@/lib/resend-confirmation";
 
 // Traduz mensagens de erro da API do Supabase para pt-BR
 function translateAuthError(msg: string): string {
@@ -67,9 +68,27 @@ function Login() {
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
-    const { error } = await supabase.auth.signInWithPassword({ email, password });
+    // O teclado do iPhone costuma pôr maiúscula na 1ª letra e espaço no fim.
+    const cleanEmail = normalizeEmail(email);
+    const { error } = await supabase.auth.signInWithPassword({ email: cleanEmail, password });
     setLoading(false);
     if (error) {
+      // E-mail ainda não confirmado: oferece reenviar o link na hora.
+      if (/not confirmed/i.test(error.message)) {
+        toast.error(t("auth.emailNotConfirmed", "Seu e-mail ainda não foi confirmado."), {
+          description: t("auth.emailNotConfirmedHint", "Toque em Reenviar e abra o e-mail mais recente."),
+          duration: 12000,
+          action: {
+            label: t("auth.resend", "Reenviar"),
+            onClick: () => {
+              resendConfirmationEmail(cleanEmail)
+                .then(() => toast.success(t("auth.resendDone", "E-mail reenviado. Abra o mais recente.")))
+                .catch((err) => toast.error(translateAuthError(err instanceof Error ? err.message : String(err))));
+            },
+          },
+        });
+        return;
+      }
       toast.error(translateAuthError(error.message) || t("auth.loginError"));
       return;
     }
@@ -123,7 +142,7 @@ function Login() {
       <form onSubmit={submit} className="mt-8 px-5 space-y-4">
         <div className="space-y-1.5">
           <Label htmlFor="email">{t("auth.email")}</Label>
-          <Input id="email" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="voce@email.com" required />
+          <Input id="email" type="email" autoComplete="email" autoCapitalize="none" autoCorrect="off" spellCheck={false} value={email} onChange={(e) => setEmail(e.target.value)} placeholder="voce@email.com" required />
         </div>
         <div className="space-y-1.5">
           <Label htmlFor="password">{t("auth.password")}</Label>

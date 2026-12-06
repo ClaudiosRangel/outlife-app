@@ -11,6 +11,7 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { getAuthRedirectUrl } from "@/lib/auth-redirect";
 import { captureReferralFromUrl, redeemPendingReferral } from "@/lib/referral";
+import { normalizeEmail, resendConfirmationEmail } from "@/lib/resend-confirmation";
 
 // Traduz mensagens de erro da API do Supabase para pt-BR
 function translateAuthError(msg: string): string {
@@ -76,6 +77,13 @@ function Cadastro() {
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [emailSent, setEmailSent] = useState(false);
+  // Espera entre reenvios do e-mail de confirmação (o Supabase limita a ~1/min).
+  const [resendIn, setResendIn] = useState(0);
+  useEffect(() => {
+    if (resendIn <= 0) return;
+    const id = setTimeout(() => setResendIn((s) => s - 1), 1000);
+    return () => clearTimeout(id);
+  }, [resendIn]);
 
   // Captura o código de indicação (?ref=CODIGO) assim que a tela abre.
   useEffect(() => {
@@ -85,7 +93,8 @@ function Cadastro() {
   const doSignUp = async (extra: Record<string, unknown> = {}) => {
     setLoading(true);
     const { data, error } = await supabase.auth.signUp({
-      email,
+      // O teclado do iPhone costuma pôr maiúscula na 1ª letra e espaço no fim.
+      email: normalizeEmail(email),
       password,
       options: {
         // Página web simples "e-mail confirmado" (não abre o app/WebView).
@@ -154,8 +163,14 @@ function Cadastro() {
           <p className="mt-3 max-w-xs text-sm text-muted-foreground">
             {t("signup.checkEmailBody", {
               defaultValue: "Enviamos um link para {{email}}. Depois de confirmar, volte ao app e entre com seu login.",
-              email,
+              email: normalizeEmail(email),
             })}
+          </p>
+          <p className="mt-2 max-w-xs text-xs text-muted-foreground">
+            {t(
+              "signup.checkEmailHint",
+              "Não chegou? Veja a caixa de spam/lixo eletrônico. Use sempre o e-mail mais recente: ao reenviar, o link anterior deixa de valer.",
+            )}
           </p>
           <Link
             to="/login"
@@ -163,6 +178,24 @@ function Cadastro() {
           >
             {t("auth.goToLogin", "Ir para o login")}
           </Link>
+          <button
+            type="button"
+            disabled={resendIn > 0}
+            onClick={async () => {
+              try {
+                await resendConfirmationEmail(email);
+                toast.success(t("auth.resendDone", "E-mail reenviado. Abra o mais recente."));
+                setResendIn(60);
+              } catch (err) {
+                toast.error(translateAuthError(err instanceof Error ? err.message : String(err)));
+              }
+            }}
+            className="mt-3 w-full max-w-xs rounded-xl border border-border py-3 text-sm font-semibold disabled:opacity-50"
+          >
+            {resendIn > 0
+              ? t("auth.resendWait", { defaultValue: "Reenviar em {{s}} s", s: resendIn })
+              : t("auth.resendEmail", "Reenviar e-mail de confirmação")}
+          </button>
         </div>
       </div>
     );
@@ -230,7 +263,7 @@ function Cadastro() {
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="email">{t("auth.email")}</Label>
-                <Input id="email" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="voce@email.com" />
+                <Input id="email" type="email" autoComplete="email" autoCapitalize="none" autoCorrect="off" spellCheck={false} value={email} onChange={(e) => setEmail(e.target.value)} placeholder="voce@email.com" />
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="password">{t("auth.password")}</Label>
@@ -279,7 +312,7 @@ function Cadastro() {
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="email">{t("auth.email")}</Label>
-              <Input id="email" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="contato@negocio.com" />
+              <Input id="email" type="email" autoComplete="email" autoCapitalize="none" autoCorrect="off" spellCheck={false} value={email} onChange={(e) => setEmail(e.target.value)} placeholder="contato@negocio.com" />
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="password">{t("auth.password")}</Label>
