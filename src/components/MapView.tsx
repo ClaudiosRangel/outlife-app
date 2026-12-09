@@ -180,7 +180,7 @@ export default function MapView({
   // divergentes. O MapView consome o superset via MaybeLiveLocation (is_live /
   // activity_type), preservando o comportamento estático quando esses campos
   // não vierem.
-  const { data: shared = [] } = useQuery<MaybeLiveLocation[]>({
+  const { data: shared = [], isFetched: sharedFetched } = useQuery<MaybeLiveLocation[]>({
     queryKey: ["shared-locations"],
     queryFn: fetchLiveActivityFriends,
     // Tempo real (~15s): acompanha o publisher do celular em atividade sem
@@ -208,16 +208,8 @@ export default function MapView({
   // Ao selecionar um amigo (mudança de selectedFriendId), centraliza o mapa na
   // posição ao vivo dele com zoom de rua (Req 4.1). O destaque do marcador é
   // aplicado na renderização (avatarDivIcon com highlighted), mais abaixo.
-  useEffect(() => {
-    if (!selectedFriendId) return;
-    const friend = shared.find((u) => u.id === selectedFriendId);
-    if (!friend) return;
-    mapRef.current?.setView([friend.latitude, friend.longitude], ZOOM_RUA, { animate: true });
-    // Depende só de selectedFriendId: a atualização de posição durante o
-    // acompanhamento (Req 4.3) é feita pelo re-render do Marker, não por
-    // re-centralizar o mapa a cada refetch (evita "puxar" o mapa do usuário).
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedFriendId]);
+  // (A centralização no amigo selecionado fica mais abaixo, depois de o mapa
+  // estar pronto — vindo de outra tela, a posição dele pode chegar depois.)
 
   // A cada atualização da query ["shared-locations"] (refetch periódico ou
   // invalidação), reavalia o amigo selecionado: se ele sumiu da lista ou
@@ -226,18 +218,25 @@ export default function MapView({
   // posição (Req 4.3), sem ação aqui.
   useEffect(() => {
     if (!selectedFriendId || !onSelectedFriendUnavailable) return;
+    // Antes da 1ª resposta a lista ainda está vazia: não é "indisponível".
+    if (!sharedFetched) return;
     const nowMs = Date.now();
     const friend = shared.find((u) => u.id === selectedFriendId);
-    if (!friend || !isRowLive(friend, nowMs)) {
+    // Mesmo critério de quem aparece no mapa (em atividade, online ou SOS).
+    const visible =
+      !!friend && (friend.sos_active === true || friend.is_online !== false || isRowLive(friend, nowMs));
+    if (!visible) {
       onSelectedFriendUnavailable(selectedFriendId);
     }
-  }, [shared, selectedFriendId, onSelectedFriendUnavailable]);
+  }, [shared, sharedFetched, selectedFriendId, onSelectedFriendUnavailable]);
 
   // Centraliza sozinho em quem está usando o app (sem apertar "Centralizar em mim").
   const lastFocusRef = useRef<{ lat: number; lng: number } | null>(null);
   const [mapReady, setMapReady] = useState(false);
   useEffect(() => {
     if (!focus || !mapReady || !mapRef.current) return;
+    // Com um amigo selecionado, o mapa fica nele (não volta para mim).
+    if (selectedFriendId) return;
     const prev = lastFocusRef.current;
     const moved =
       !prev ||
@@ -247,6 +246,23 @@ export default function MapView({
     lastFocusRef.current = focus;
     mapRef.current.setView([focus.lat, focus.lng], prev ? mapRef.current.getZoom() : 13, { animate: true });
   }, [focus?.lat, focus?.lng, mapReady]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Ao selecionar um amigo, centraliza o mapa na posição ao vivo dele com zoom
+  // de rua (Req 4.1), UMA vez por seleção, assim que o mapa estiver pronto e a
+  // posição dele tiver chegado (vindo de outra tela, chega depois). As
+  // atualizações seguintes só movem o marcador (Req 4.3), sem puxar o mapa.
+  const selectedFriend = selectedFriendId ? shared.find((u) => u.id === selectedFriendId) : undefined;
+  const centeredForRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!selectedFriendId) {
+      centeredForRef.current = null;
+      return;
+    }
+    if (!selectedFriend || !mapReady || !mapRef.current) return;
+    if (centeredForRef.current === selectedFriendId) return;
+    centeredForRef.current = selectedFriendId;
+    mapRef.current.setView([selectedFriend.latitude, selectedFriend.longitude], ZOOM_RUA, { animate: true });
+  }, [selectedFriendId, selectedFriend?.latitude, selectedFriend?.longitude, mapReady]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const centerOnMe = () => {
     if (focus) {

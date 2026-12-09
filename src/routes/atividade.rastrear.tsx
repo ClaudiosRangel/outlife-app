@@ -48,7 +48,6 @@ import {
   uploadTrackPhotos,
   CURRENT_KEY,
 } from "@/lib/activity-photos";
-import { useActivitySync } from "@/hooks/use-activity-sync";
 import { ReviewPromptDialog } from "@/components/ReviewPromptDialog";
 import { computeActivityMetrics, paceUnitFor } from "@/lib/activity-metrics";
 import { ActivityTypePicker } from "@/components/ActivityTypePicker";
@@ -59,6 +58,9 @@ import { generateActivityMapSnapshot } from "@/lib/activity-map-snapshot";
 import { getActivityIcon } from "@/lib/activity-icons";
 
 const ACTIVITY_TYPES: readonly ActivityType[] = ["caminhada", "pedalada", "trilha", "outro"];
+
+/** O envio falhou, mas a atividade ficou guardada na fila do aparelho (segura). */
+class SavedOfflineError extends Error {}
 
 const ActivityMap = lazy(() => import("@/components/ActivityMap"));
 
@@ -165,7 +167,6 @@ function TrackActivityPage() {
   // Item 5: lembrete de checklist ao iniciar trilha/escalada.
   const [checklistReminderOpen, setChecklistReminderOpen] = useState(false);
   const lastSyncRef = useRef(0);
-  useActivitySync();
 
   // Fotos do percurso (tiradas durante a gravação).
   const trackPhotoInputRef = useRef<HTMLInputElement>(null);
@@ -391,8 +392,15 @@ function TrackActivityPage() {
     mutationFn: async (opts: { skipExtras?: boolean } = {}) => {
       const result = tracker.finalize();
       if (!result.route) {
-        if (activityId) await discardActivity(activityId).catch(() => {});
-        throw new Error(t("activity.toasts.tooShort"));
+        // Sem trajeto nenhum (GPS não registrou deslocamento): NÃO apaga. A
+        // atividade volta para "pausada"; a pessoa continua ou descarta.
+        tracker.restoreAfterFailedSave();
+        throw new Error(
+          t("activity.toasts.tooShortKeep", {
+            defaultValue:
+              "Ainda não há trajeto suficiente para salvar (o GPS não registrou deslocamento). A atividade continua pausada: retome e ande um pouco, ou descarte.",
+          }),
+        );
       }
       // Blob do snapshot gerado dentro do try abaixo. Declarado no escopo
       // do mutationFn para que, em caso de falha de rede, o `catch` externo
@@ -451,44 +459,55 @@ function TrackActivityPage() {
 
         // Fotos tiradas durante a gravação: sobem depois (best-effort). Se
         // falhar, continuam no aparelho e não atrapalham o salvamento.
-        const finishedId = finished.id ?? activityId;
+        if (!finished?.id) throw new Error("O servidor não confirmou o salvamento.");
+        const finishedId = finished.id;
         await rekeyTrackPhotos(CURRENT_KEY, `remote:${finishedId}`).catch(() => {});
         void uploadTrackPhotos(finishedId, `remote:${finishedId}`).catch(() => {});
 
         return finished;
       } catch (err) {
+        // QUALQUER falha no envio (sem internet, servidor, limite de envios):
+        // a atividade vai para a fila no aparelho com tudo (texto, foto,
+        // mapa) e é enviada depois sozinha. Nunca é descartada.
         const rateLimitMessage = mapRateLimitErrorToMessage(err);
-        if (rateLimitMessage) {
-          // Limite de chamadas atingido: nenhum efeito foi persistido pelo
-          // rate limiter, então não faz sentido enfileirar para retry
-          // imediato (voltaria a falhar até a janela expirar).
-          throw new Error(rateLimitMessage);
-        }
-        // Offline / falha de rede: enfileira em IndexedDB para sincronização
-        // posterior com o payload completo (Requirements 2.1, 2.2, 1.4) —
-        // Activity_Type, ganho de elevação e o blob do snapshot já gerado
-        // (quando houver). Se a geração do snapshot falhou, `snapshotBlob`
-        // permanece `null` e o snapshot fica ausente (Requirement 2.5).
+        const skipExtras = opts?.skipExtras ?? false;
         const localId = crypto.randomUUID();
-        await enqueueActivity({
-          localId,
-          remoteId: activityId,
-          startTime: new Date(Date.now() - result.elapsed * 1000).toISOString(),
-          endTime: new Date().toISOString(),
-          distance_meters: result.distance,
-          duration_seconds: result.duration,
-          elapsed_seconds: result.elapsed,
-          route_geojson: result.route,
-          activity_type: activityType ?? null,
-          elevation_gain: result.elevationGain,
-          map_snapshot_blob: snapshotBlob,
-        });
+        try {
+          await enqueueActivity({
+            localId,
+            remoteId: activityId,
+            startTime: new Date(Date.now() - result.elapsed * 1000).toISOString(),
+            endTime: new Date().toISOString(),
+            distance_meters: result.distance,
+            duration_seconds: result.duration,
+            elapsed_seconds: result.elapsed,
+            route_geojson: result.route,
+            activity_type: activityType ?? null,
+            elevation_gain: result.elevationGain,
+            map_snapshot_blob: snapshotBlob,
+            description: skipExtras ? null : description.trim() || null,
+            image_blob: skipExtras ? null : imageFile,
+            userId: user?.id ?? null,
+          });
+        } catch {
+          // Nem a fila do aparelho aceitou: a atividade volta para "pausada"
+          // com tudo gravado, para tentar salvar de novo.
+          tracker.restoreAfterFailedSave();
+          throw new Error(
+            t("activity.toasts.saveFailedKeep", {
+              defaultValue:
+                "Não foi possível salvar agora. Sua atividade continua guardada e pausada: toque em Finalizar para tentar de novo.",
+            }),
+          );
+        }
         // As fotos passam a seguir a atividade da fila; sobem na sincronização.
         await rekeyTrackPhotos(CURRENT_KEY, localId).catch(() => {});
-        throw new Error(
-          err instanceof Error && err.message !== "offline-start"
-            ? `${err.message} — atividade salva offline e será sincronizada.`
-            : "Atividade salva no aparelho. Será enviada quando houver internet.",
+        throw new SavedOfflineError(
+          rateLimitMessage
+            ? `${rateLimitMessage} Sua atividade ficou guardada e será enviada automaticamente.`
+            : t("activity.toasts.savedOffline", {
+                defaultValue: "Atividade guardada no aparelho. Será enviada automaticamente quando houver internet.",
+              }),
         );
       }
     },
@@ -509,10 +528,19 @@ function TrackActivityPage() {
       }
     },
     onError: (e: Error) => {
-      toast.error(e.message);
-      setTrackPhotoCount(0);
-      tracker.reset();
-      tracker.setActivityId(null);
+      if (e instanceof SavedOfflineError) {
+        // Guardada na fila: está segura. Limpa a gravação.
+        toast.success(e.message, { duration: 6000 });
+        setTrackPhotoCount(0);
+        tracker.reset();
+        tracker.setActivityId(null);
+        setFinishSheetOpen(false);
+        resetFinishForm();
+        return;
+      }
+      // Não ficou guardada: a gravação continua pausada (nada é apagado).
+      toast.error(e.message, { duration: 8000 });
+      setFinishSheetOpen(false);
     },
   });
 
@@ -535,6 +563,17 @@ function TrackActivityPage() {
   }, [tracker.points, tracker.status, tracker.distanceMeters, activityId]);
 
   const handleDiscard = async () => {
+    // A lixeira fica ao lado do Pausar: um toque sem querer apagava a
+    // atividade inteira. Agora sempre confirma.
+    if (
+      !window.confirm(
+        t("activity.confirmDiscard", {
+          defaultValue: "Descartar esta atividade? Tudo o que foi gravado será apagado e não dá para recuperar.",
+        }),
+      )
+    ) {
+      return;
+    }
     if (activityId) await discardActivity(activityId).catch(() => {});
     await discardTrackPhotos().catch(() => {});
     setTrackPhotoCount(0);
@@ -784,7 +823,20 @@ function TrackActivityPage() {
                   {t("activity.resume")}
                 </Button>
               )}
-              <Button variant="ghost" className="flex-1" onClick={tracker.discard}>
+              <Button
+                variant="ghost"
+                className="flex-1"
+                onClick={() => {
+                  if (
+                    window.confirm(
+                      t("activity.confirmDiscard", {
+                        defaultValue: "Descartar esta atividade? Tudo o que foi gravado será apagado e não dá para recuperar.",
+                      }),
+                    )
+                  ) {
+                    tracker.discard();
+                  }
+                }}>
                 {t("activity.discard")}
               </Button>
             </div>

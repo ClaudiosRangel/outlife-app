@@ -64,7 +64,8 @@ import {
   type CommunityPostCategory,
 } from "@/lib/api";
 import { fetchReactionSummary, toggleReaction, type ReactionKey, type ReactionSummary } from "@/lib/engagement";
-import CampaignCarousel from "@/components/CampaignCarousel";
+import { FeedAdCard, FeedEventCard, useFeedEvents } from "@/components/community/FeedPromoCards";
+import { interleaveFeed, PROMO_EVERY } from "@/lib/feed-interleave";
 import { MediaPicker, type PickedMedia } from "@/components/community/MediaPicker";
 import {
   CommunityPostCard,
@@ -268,6 +269,13 @@ export function CommunityFeed({ embedded = false }: { embedded?: boolean }) {
 
   const [activeTab, setActiveTab] = useState<CommunityTab>("forYou");
   const visiblePosts = filterPostsByTab(posts, activeTab);
+  // "Para você": um destaque a cada 4 publicações — anúncios de parceiros um
+  // por vez, depois os próximos eventos (substitui o carrossel do topo).
+  const { data: feedEvents = [] } = useFeedEvents(activeTab === "forYou");
+  const feedItems =
+    activeTab === "forYou"
+      ? interleaveFeed(visiblePosts, communityCampaigns, feedEvents, PROMO_EVERY)
+      : visiblePosts.map((post) => ({ kind: "post" as const, post }));
 
   // Avatares de quem curtiu, em lote para os posts visíveis (Req 6.4, sem N+1).
   // A chave depende dos ids + total de likes para revalidar quando muda.
@@ -712,12 +720,6 @@ export function CommunityFeed({ embedded = false }: { embedded?: boolean }) {
 
 
       <div className="space-y-4 px-5 pb-6">
-        {/* Campanhas de parceiros (loja virtual) — CARROSSEL com autoplay
-            (passa sozinho, scroll suave) só na aba "Para você". */}
-        {!embedded && activeTab === "forYou" && communityCampaigns.length > 0 && (
-          <CampaignCarousel campaigns={communityCampaigns} />
-        )}
-
         {isLoading
           ? Array.from({ length: 3 }).map((_, i) => (
               <div key={i} className="overflow-hidden rounded-3xl bg-card shadow-card">
@@ -741,7 +743,11 @@ export function CommunityFeed({ embedded = false }: { embedded?: boolean }) {
                 {t("community.emptyTab", "Nenhuma publicação por aqui ainda.")}
               </div>
             )
-          : visiblePosts.map((p) => (
+          : feedItems.map((item) => {
+              if (item.kind === "ad") return <FeedAdCard key={item.key} campaign={item.ad} />;
+              if (item.kind === "event") return <FeedEventCard key={item.key} event={item.event} />;
+              const p = item.post;
+              return (
               <CommunityPostCard
                 key={p.id}
                 post={{
@@ -771,7 +777,8 @@ export function CommunityFeed({ embedded = false }: { embedded?: boolean }) {
                   <PostComments postId={p.id} currentUserId={user?.id} isAdmin={isAdmin} />
                 }
               />
-            ))}
+              );
+            })}
       </div>
 
       {/* Drawer de criação — usa o componente Sheet (renderiza via portal do

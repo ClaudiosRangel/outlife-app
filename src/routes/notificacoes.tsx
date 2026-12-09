@@ -429,7 +429,11 @@ function NotificationsScreen() {
     if (n.type === "sos") {
       const payload = n.payload as { userId?: string; name?: string };
       return (
-        <Link key={n.id} to="/explorar" className="flex items-center gap-3 rounded-2xl border-2 border-red-500 bg-red-50 p-3 shadow-card dark:bg-red-950/30">
+        <Link
+          key={n.id}
+          to="/explorar"
+          search={payload.userId ? { amigo: payload.userId } : {}}
+          className="flex items-center gap-3 rounded-2xl border-2 border-red-500 bg-red-50 p-3 shadow-card dark:bg-red-950/30">
           <div className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-red-600 text-white">
             <Siren size={18} />
           </div>

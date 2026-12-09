@@ -1314,3 +1314,5 @@ alter table public.profile_contacts
 -- 68) 20261130120000_fotos-do-percurso.sql (user_activities.photos com ponto do trajeto) - aplicada 30/11/2026
 
 -- 69) 20261205100000_push-badge-real.sql (badge real no push: nao lidas do destinatario) - PENDENTE
+
+-- 70) 20261207100000_chat-midia.sql (chat: foto e audio de voz, bucket privado chat-media) - PENDENTE

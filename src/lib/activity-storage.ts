@@ -1,7 +1,14 @@
 import localforage from "localforage";
 import type { TrackPoint, TrackerStatus } from "@/hooks/use-activity-tracker";
-import { finishActivity, startActivity, uploadActivityMapSnapshot, type ActivityType } from "@/lib/api";
+import {
+  finishActivity,
+  startActivity,
+  uploadActivityImage,
+  uploadActivityMapSnapshot,
+  type ActivityType,
+} from "@/lib/api";
 import { rekeyTrackPhotos, retryPendingRemotePhotos, uploadTrackPhotos } from "@/lib/activity-photos";
+import { supabase } from "@/integrations/supabase/client";
 
 const activeStore = localforage.createInstance({
   name: "outlife",
@@ -164,6 +171,11 @@ export type QueuedActivity = {
    * enviado apenas na sincronização (Requirement 2.2).
    */
   map_snapshot_blob?: Blob | null;
+  /** Dono da atividade: só é enviada com essa conta logada. */
+  userId?: string | null;
+  /** Texto e foto escolhidos ao finalizar (vão junto quando sincronizar). */
+  description?: string | null;
+  image_blob?: Blob | null;
   attempts: number;
   lastError?: string;
 };
@@ -177,14 +189,61 @@ export type QueuedActivity = {
  */
 export async function enqueueActivity(a: Omit<QueuedActivity, "attempts">): Promise<void> {
   const MAX_ENQUEUE_ATTEMPTS = 3;
+  let lastError: unknown = null;
   for (let attempt = 1; attempt <= MAX_ENQUEUE_ATTEMPTS; attempt++) {
     try {
       await queueStore.setItem(a.localId, { ...a, attempts: 0 });
       return;
     } catch (e) {
-      if (attempt === MAX_ENQUEUE_ATTEMPTS) throw e;
+      lastError = e;
     }
   }
+  // Banco local (IndexedDB) falhou: guarda uma cópia de emergência no
+  // localStorage (sem a imagem do mapa). A sincronização recupera depois.
+  try {
+    const { map_snapshot_blob: _blob, image_blob: _img, ...rest } = a;
+    localStorage.setItem(BACKUP_PREFIX + a.localId, JSON.stringify({ ...rest, attempts: 0 }));
+    return;
+  } catch {
+    throw lastError ?? new Error("Não foi possível guardar a atividade no aparelho.");
+  }
+}
+
+const BACKUP_PREFIX = "outvitar:activity-backup:";
+
+/** Move as cópias de emergência (localStorage) para a fila normal. */
+async function recoverBackups(): Promise<void> {
+  if (typeof localStorage === "undefined") return;
+  const keys: string[] = [];
+  for (let i = 0; i < localStorage.length; i++) {
+    const k = localStorage.key(i);
+    if (k && k.startsWith(BACKUP_PREFIX)) keys.push(k);
+  }
+  for (const k of keys) {
+    try {
+      const item = JSON.parse(localStorage.getItem(k) ?? "null") as QueuedActivity | null;
+      if (item?.localId) await queueStore.setItem(item.localId, item);
+      localStorage.removeItem(k);
+    } catch {
+      /* continua no localStorage; tenta na próxima vez */
+    }
+  }
+}
+
+/** Quantas atividades estão guardadas no aparelho aguardando envio. */
+export async function countQueued(): Promise<number> {
+  let n = 0;
+  try {
+    n = await queueStore.length();
+  } catch {
+    /* ignora */
+  }
+  if (typeof localStorage !== "undefined") {
+    for (let i = 0; i < localStorage.length; i++) {
+      if (localStorage.key(i)?.startsWith(BACKUP_PREFIX)) n++;
+    }
+  }
+  return n;
 }
 
 export async function removeFromQueue(localId: string): Promise<void> {
@@ -203,15 +262,33 @@ export async function listQueued(): Promise<QueuedActivity[]> {
  * Tenta sincronizar todas as atividades na fila com o Supabase.
  * Retorna número de itens sincronizados com sucesso.
  */
-export async function flushQueue(): Promise<{ synced: number; failed: number }> {
+let flushing: Promise<{ synced: number; failed: number }> | null = null;
+
+/** Sincroniza a fila; chamadas simultâneas reaproveitam a mesma execução. */
+export function flushQueue(): Promise<{ synced: number; failed: number }> {
+  if (flushing) return flushing;
+  flushing = doFlushQueue().finally(() => {
+    flushing = null;
+  });
+  return flushing;
+}
+
+async function doFlushQueue(): Promise<{ synced: number; failed: number }> {
   if (typeof navigator !== "undefined" && navigator.onLine === false) {
     return { synced: 0, failed: 0 };
   }
+  await recoverBackups().catch(() => {});
   await retryPendingRemotePhotos().catch(() => {});
-  const items = await listQueued();
+  // Só envia as atividades da conta logada (num celular compartilhado, a de
+  // outra pessoa fica guardada até ela entrar de novo).
+  const { data: sessionData } = await supabase.auth.getSession();
+  const currentUserId = sessionData.session?.user.id ?? null;
+  if (!currentUserId) return { synced: 0, failed: 0 };
+  const items = (await listQueued()).filter((it) => !it.userId || it.userId === currentUserId);
   let synced = 0;
   let failed = 0;
   for (const item of items) {
+    let createdRemoteId: string | null = null;
     try {
       let remoteId = item.remoteId;
       if (!remoteId) {
@@ -221,6 +298,7 @@ export async function flushQueue(): Promise<{ synced: number; failed: number }> 
           SYNC_TIMEOUT_MS,
         );
         remoteId = created.id;
+        createdRemoteId = created.id;
       }
 
       // Req 2.4/2.5: upload do snapshot pendente, isolado em try interno —
@@ -238,8 +316,25 @@ export async function flushQueue(): Promise<{ synced: number; failed: number }> 
         }
       }
 
-      await withTimeout(
+      // Foto escolhida ao finalizar (best-effort, como o mapa).
+      let image_url: string | undefined;
+      if (item.image_blob) {
+        try {
+          const type = item.image_blob.type || "image/jpeg";
+          const ext = type.includes("png") ? "png" : type.includes("webp") ? "webp" : "jpg";
+          image_url = await withTimeout(
+            uploadActivityImage(new File([item.image_blob], `atividade.${ext}`, { type })),
+            SYNC_TIMEOUT_MS,
+          );
+        } catch {
+          // a atividade é enviada mesmo sem a foto
+        }
+      }
+
+      const finished = await withTimeout(
         finishActivity(remoteId!, {
+          description: item.description ?? null,
+          image_url,
           distance_meters: item.distance_meters,
           duration_seconds: item.duration_seconds,
           elapsed_seconds: item.elapsed_seconds ?? null,
@@ -252,17 +347,22 @@ export async function flushQueue(): Promise<{ synced: number; failed: number }> 
       );
       await removeFromQueue(item.localId);
       synced += 1;
+      // O servidor pode ter gravado num registro novo (o antigo tinha sumido).
+      const finalId = finished?.id ?? remoteId!;
       // Fotos do percurso guardadas com o id da fila: sobem agora. Se falhar,
       // passam a seguir o id do servidor e sobem na próxima sincronização.
       try {
-        await uploadTrackPhotos(remoteId!, item.localId);
+        await uploadTrackPhotos(finalId, item.localId);
       } catch {
-        await rekeyTrackPhotos(item.localId, `remote:${remoteId}`).catch(() => {});
+        await rekeyTrackPhotos(item.localId, `remote:${finalId}`).catch(() => {});
       }
     } catch (e) {
       failed += 1;
       await queueStore.setItem(item.localId, {
         ...item,
+        // Guarda o registro já criado no servidor para não criar outro na
+        // próxima tentativa.
+        remoteId: createdRemoteId ?? item.remoteId,
         attempts: item.attempts + 1,
         lastError: e instanceof Error ? e.message : String(e),
       });

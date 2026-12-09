@@ -923,20 +923,35 @@ export async function finishActivity(
   if (payload.route_geojson.type !== "LineString" || payload.route_geojson.coordinates.length < 2) {
     throw new Error("Trajeto inválido (mínimo 2 pontos).");
   }
-  const { data, error } = await supabase.rpc("finish_user_activity" as never, {
-    _id: id,
-    _geojson: payload.route_geojson as never,
-    _distance: payload.distance_meters,
-    _duration: payload.duration_seconds,
-    _elapsed: payload.elapsed_seconds ?? null,
-    _description: payload.description ?? null,
-    _image_url: payload.image_url ?? null,
-    _activity_type: payload.activity_type ?? null,
-    _map_snapshot_url: payload.map_snapshot_url ?? null,
-    _elevation_gain: payload.elevation_gain ?? null,
-    _video_url: payload.video_url ?? null,
-  } as never);
+  const callFinish = (activityId: string) =>
+    supabase.rpc("finish_user_activity" as never, {
+      _id: activityId,
+      _geojson: payload.route_geojson as never,
+      _distance: payload.distance_meters,
+      _duration: payload.duration_seconds,
+      _elapsed: payload.elapsed_seconds ?? null,
+      _description: payload.description ?? null,
+      _image_url: payload.image_url ?? null,
+      _activity_type: payload.activity_type ?? null,
+      _map_snapshot_url: payload.map_snapshot_url ?? null,
+      _elevation_gain: payload.elevation_gain ?? null,
+      _video_url: payload.video_url ?? null,
+    } as never);
+  let { data, error } = await callFinish(id);
   if (error) throw error;
+  // O servidor só atualiza o registro em andamento deste usuário. Se ele não
+  // existe mais (apagado, de outra conta, limpeza de abandonados), a função
+  // volta vazia SEM erro — e a atividade sumia. Cria um registro novo e grava
+  // nele.
+  if (!data || !(data as { id?: string }).id) {
+    const fresh = await startActivity(null, payload.activity_type ?? null);
+    id = fresh.id;
+    ({ data, error } = await callFinish(id));
+    if (error) throw error;
+    if (!data || !(data as { id?: string }).id) {
+      throw new Error("O servidor não confirmou o salvamento da atividade.");
+    }
+  }
 
   // Frente G (Req 3): registra visitas a Destino via GPS e concede as
   // conquistas (destinos_1/5/10). Best-effort — nunca bloqueia o finish da
@@ -2517,6 +2532,11 @@ export type DirectMessage = {
   read_at: string | null;
   created_at: string;
   edited_at?: string | null;
+  /** Foto ou áudio de voz; null = mensagem só de texto. */
+  media_type?: "image" | "audio" | null;
+  /** Caminho no bucket privado `chat-media` (remetente/destinatário/arquivo). */
+  media_path?: string | null;
+  media_duration_ms?: number | null;
 };
 
 export type Conversation = {
@@ -2558,7 +2578,7 @@ export async function fetchMessagesWith(otherId: string): Promise<DirectMessage[
   const uid = userData.user.id;
   const { data, error } = await supabase
     .from("direct_messages" as never)
-    .select("id, sender_id, recipient_id, text, read_at, created_at, edited_at")
+    .select("id, sender_id, recipient_id, text, read_at, created_at, edited_at, media_type, media_path, media_duration_ms")
     .or(
       `and(sender_id.eq.${uid},recipient_id.eq.${otherId}),and(sender_id.eq.${otherId},recipient_id.eq.${uid})`,
     )
@@ -2576,6 +2596,78 @@ export async function sendDirectMessage(recipientId: string, text: string): Prom
   if (error) throw error;
   const row = (Array.isArray(data) ? data[0] : data) as unknown as DirectMessage;
   return row;
+}
+
+const CHAT_MEDIA_BUCKET = "chat-media";
+const CHAT_MEDIA_MAX_BYTES = 10 * 1024 * 1024;
+
+function chatMediaExt(mime: string, kind: "image" | "audio"): string {
+  const m = mime.toLowerCase();
+  if (kind === "image") return m.includes("png") ? "png" : m.includes("webp") ? "webp" : "jpg";
+  if (m.includes("webm")) return "webm";
+  if (m.includes("ogg")) return "ogg";
+  if (m.includes("mpeg")) return "mp3";
+  return "m4a";
+}
+
+/**
+ * Envia foto ou áudio de voz no chat: sobe o arquivo para o bucket PRIVADO
+ * (pasta remetente/destinatário) e grava a mensagem. Fotos são reduzidas
+ * antes do envio. Se a gravação da mensagem falhar, o arquivo é apagado.
+ */
+export async function sendDirectMedia(
+  recipientId: string,
+  kind: "image" | "audio",
+  file: Blob,
+  opts: { durationMs?: number; caption?: string } = {},
+): Promise<DirectMessage> {
+  const { data: userData } = await supabase.auth.getUser();
+  if (!userData.user) throw new Error("Não autenticado");
+  let blob: Blob = file;
+  let mime = file.type || (kind === "image" ? "image/jpeg" : "audio/mp4");
+  if (kind === "image") {
+    if (!/^image\/(jpeg|png|webp|heic)/i.test(mime)) throw new Error("Formato de imagem não suportado.");
+    blob = await resizeImageForUpload(file as File, CHAT_MEDIA_MAX_BYTES);
+    mime = blob.type || mime;
+  }
+  // O Storage compara o tipo sem parâmetros (ex.: "audio/webm;codecs=opus").
+  mime = mime.split(";")[0];
+  if (blob.size > CHAT_MEDIA_MAX_BYTES) throw new Error("Arquivo muito grande (máx. 10 MB).");
+  const path = `${userData.user.id}/${recipientId}/${crypto.randomUUID()}.${chatMediaExt(mime, kind)}`;
+  const { error: upErr } = await supabase.storage
+    .from(CHAT_MEDIA_BUCKET)
+    .upload(path, blob, { upsert: false, contentType: mime });
+  if (upErr) throw upErr;
+  const { data, error } = await supabase.rpc("send_direct_media" as never, {
+    _recipient_id: recipientId,
+    _media_type: kind,
+    _media_path: path,
+    _duration_ms: opts.durationMs != null ? Math.round(opts.durationMs) : null,
+    _caption: opts.caption ?? "",
+  } as never);
+  if (error) {
+    await supabase.storage.from(CHAT_MEDIA_BUCKET).remove([path]).catch(() => {});
+    throw error;
+  }
+  return (Array.isArray(data) ? data[0] : data) as unknown as DirectMessage;
+}
+
+/** Links temporários (1 h) para exibir as mídias do chat (bucket privado). */
+export async function signChatMediaUrls(paths: string[]): Promise<Record<string, string>> {
+  const unique = Array.from(new Set(paths.filter(Boolean)));
+  if (unique.length === 0) return {};
+  const { data, error } = await supabase.storage.from(CHAT_MEDIA_BUCKET).createSignedUrls(unique, 3600);
+  if (error) throw error;
+  const out: Record<string, string> = {};
+  for (const item of data ?? []) {
+    if (item.path && item.signedUrl) out[item.path] = item.signedUrl;
+  }
+  return out;
+}
+
+/** Apaga o arquivo de uma mensagem de mídia própria (best-effort). */
+export async function deleteChatMediaFile(path: string): Promise<void> {
+  await supabase.storage.from(CHAT_MEDIA_BUCKET).remove([path]).catch(() => {});
 }
 
 // Edita/exclui mensagem própria ainda não lida (o servidor recusa se já foi lida).

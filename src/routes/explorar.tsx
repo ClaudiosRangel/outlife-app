@@ -40,6 +40,9 @@ const ExploreFilters = lazy(() => import("@/components/explore/ExploreFilters"))
 
 export const Route = createFileRoute("/explorar")({
   component: Explore,
+  // ?amigo=<id>: abre o mapa já centralizado no amigo (vindo de outra tela).
+  validateSearch: (search: Record<string, unknown>): { amigo?: string } =>
+    typeof search.amigo === "string" && search.amigo ? { amigo: search.amigo } : {},
   head: () => ({
     meta: [
       { title: "Explorar destinos — OutVitar" },
@@ -109,7 +112,18 @@ function Explore() {
   // Amigo selecionado na Live_Friends_List; alimenta o MapView para centralizar
   // e destacar o marcador (Req 4.1/4.2). Limpo quando o amigo deixa de estar ao
   // vivo (Req 4.4).
-  const [selectedFriendId, setSelectedFriendId] = useState<string | null>(null);
+  const { amigo } = Route.useSearch();
+  const [selectedFriendId, setSelectedFriendId] = useState<string | null>(amigo ?? null);
+  // Veio de outra tela com um amigo: seleciona e rola até o mapa.
+  useEffect(() => {
+    if (!amigo) return;
+    setExploreTab("destinos");
+    setSelectedFriendId(amigo);
+    const id = setTimeout(() => {
+      document.getElementById("explore-map")?.scrollIntoView({ behavior: "smooth", block: "center" });
+    }, 400);
+    return () => clearTimeout(id);
+  }, [amigo]);
   // Região selecionada na busca (fase 3): ao escolher uma cidade, o mapa e o
   // panorama passam a refletir aquela região.
   const [searchedRegion, setSearchedRegion] = useState<{ name: string; lat: number; lng: number } | null>(null);
@@ -524,6 +538,7 @@ function Explore() {
         onOpen={(href) => navigate({ to: href })}
       />
 
+      <div id="explore-map" className="scroll-mt-4" />
       {mounted ? (
         <ExploreMap
           markers={nowMarkers}

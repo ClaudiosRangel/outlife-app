@@ -18,6 +18,7 @@ import { useRegisterPush } from "@/hooks/use-register-push";
 import { ActivityTrackerProvider, useActivityTracker } from "@/hooks/use-activity-tracker";
 import { useLiveActivityPublisher } from "@/hooks/use-live-activity-publisher";
 import { useAppBadge } from "@/hooks/use-app-badge";
+import { useActivitySync } from "@/hooks/use-activity-sync";
 import { fetchMyProfile, type LocationSharingMode } from "@/lib/api";
 import { parseDeepLink } from "@/lib/deep-link";
 import { BrandSplash } from "@/components/BrandSplash";
@@ -368,6 +369,9 @@ function AuthedEffects() {
   useLocalPushNotifications();
   useAppBadge();
   useLiveActivityPublisherEffect();
+  const { user } = useAuth();
+  // Atividades guardadas no aparelho são enviadas em qualquer tela.
+  useActivitySync(!!user);
   return null;
 }
 

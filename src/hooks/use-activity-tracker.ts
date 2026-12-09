@@ -85,6 +85,10 @@ function useActivityTrackerCore() {
   // Última leitura boa (base do tempo em movimento) e quando chegou (relógio).
   const prevGoodRef = useRef<{ lat: number; lng: number; ts: number } | null>(null);
   const lastGoodWallRef = useRef(0);
+  // Trajeto de reserva: leituras com precisão até 30 m, a cada 10 m. Só é
+  // usado ao finalizar se o GPS ficou fraco o tempo todo e o trajeto normal
+  // não tem 2 pontos (antes a atividade era descartada como "muito curta").
+  const rawTrailRef = useRef<TrackPoint[]>([]);
   const [points, setPoints] = useState<TrackPoint[]>([]);
   const [distance, setDistance] = useState(0);
   const [duration, setDuration] = useState(0);
@@ -280,6 +284,14 @@ function useActivityTrackerCore() {
       if (acc <= baseProfile.maxAccuracyMeters) lastAcceptedRef.current = good;
       speedWindowRef.current = [];
       return;
+    }
+
+    {
+      const trail = rawTrailRef.current;
+      const lastRaw = trail[trail.length - 1];
+      if (!lastRaw || haversineMeters(lastRaw, good) >= 10) {
+        rawTrailRef.current = [...trail, { ...good, alt: sample.altitude ?? undefined }];
+      }
     }
 
     // 1) Tempo em movimento pelos horários das leituras (não por cronômetro em
@@ -501,7 +513,7 @@ function useActivityTrackerCore() {
         // Base do tempo em movimento: o trecho entre o último ponto salvo e a
         // próxima leitura só conta se a pessoa de fato se deslocou.
         prevGoodRef.current = lastPt ? { lat: lastPt.lat, lng: lastPt.lng, ts: lastPt.ts } : null;
-        stopWindowRef.current = [];
+        stopWindowRef.current = []; rawTrailRef.current = [];
         lastGoodWallRef.current = 0;
         // Pausa manual continua pausada ao reabrir o app.
         manualPausedRef.current = p.manualPaused === true;
@@ -623,7 +635,7 @@ function useActivityTrackerCore() {
     manualPausedRef.current = false;
     breakNextRef.current = false;
     prevGoodRef.current = null;
-    stopWindowRef.current = [];
+    stopWindowRef.current = []; rawTrailRef.current = [];
     lastGoodWallRef.current = 0;
     // Reset da filtragem/velocidade/sinal (spec rastreamento-preciso-gps).
     lastAcceptedRef.current = null;
@@ -698,7 +710,7 @@ function useActivityTrackerCore() {
     manualPausedRef.current = false;
     breakNextRef.current = false;
     prevGoodRef.current = null;
-    stopWindowRef.current = [];
+    stopWindowRef.current = []; rawTrailRef.current = [];
     // O rastreador vive na raiz: limpa o tipo para o seletor abrir de novo.
     activityTypeRef.current = null;
     activityIdRef.current = null;
@@ -734,43 +746,61 @@ function useActivityTrackerCore() {
   }, []);
 
   const finalize = useCallback(() => {
+    // Antes de qualquer coisa, grava tudo no aparelho como "pausada": se o app
+    // fechar ou o envio falhar no meio do salvamento, a atividade volta inteira.
+    manualPausedRef.current = true;
+    breakNextRef.current = true;
+    persist("paused");
     stopWatch();
     stopTimer();
     // Ação manual tem precedência sobre o auto-pause (Requirement 3.5).
     autoPausedRef.current = false;
     setAutoPaused(false);
     setStatus("saving");
+    // GPS fraco o tempo todo: usa o trajeto de reserva (precisão até 30 m).
+    let pts = pointsRef.current;
+    let distanceFinal = distanceRef.current;
+    if (pts.length < 2 && rawTrailRef.current.length >= 2) {
+      pts = rawTrailRef.current;
+      distanceFinal = 0;
+      for (let i = 1; i < pts.length; i++) distanceFinal += haversineMeters(pts[i - 1], pts[i]);
+    }
     const route: GeoJSON.LineString | null =
-      pointsRef.current.length >= 2
+      pts.length >= 2
         ? {
             type: "LineString",
-            coordinates: pointsRef.current.map((p) => [p.lng, p.lat]),
+            coordinates: pts.map((p) => [p.lng, p.lat]),
           }
         : null;
     // Tempo Total (Elapsed_Time): relógio do início ao fim, contando paradas.
-    // É a fonte de verdade do tempo decorrido, imune à suspensão do timer.
-    const elapsedFinal = elapsedTotalSeconds(startedAtRef.current, Date.now(), pointsRef.current);
-    // Moving_Time (duration): tempo em MOVIMENTO, SEMPRE <= Tempo Total.
-    // `movingTimeSeconds` concentra a invariante (ver activity-duration.ts):
-    // maior entre o timer e o span dos pontos, limitado pelo Tempo Total —
-    // defesa final contra Moving_Time inflado (dados restaurados de versão
-    // anterior que somava relógio), que gerava velocidade/ritmo incoerentes.
-    // Com pontos suficientes, o tempo em movimento vem dos próprios pontos (paradas não contam,
-    // mesmo com o app aberto); o timer só é usado quando não há trajeto.
+    const elapsedFinal = elapsedTotalSeconds(startedAtRef.current, Date.now(), pts);
     // O tempo em movimento é o MESMO que estava na tela: somado pelos horários
     // das leituras, sem as paradas (auto-pausa) e sem a pausa manual.
     const durationFinal = Math.min(Math.round(durationRef.current), elapsedFinal);
-    manualPausedRef.current = false;
-    breakNextRef.current = false;
     return {
       route,
-      distance: distanceRef.current,
+      distance: distanceFinal,
       duration: durationFinal,
       elapsed: elapsedFinal,
-      points: pointsRef.current,
+      points: pts,
       elevationGain: elevationGainRef.current,
     };
-  }, []);
+  }, [persist, setStatus]);
+
+  /**
+   * O salvamento falhou e a atividade NÃO ficou guardada na fila: volta para
+   * "pausada" com tudo o que foi gravado. A pessoa pode tentar de novo ou
+   * continuar a atividade. Nunca apaga dados.
+   */
+  const restoreAfterFailedSave = useCallback(() => {
+    manualPausedRef.current = true;
+    breakNextRef.current = true;
+    autoPausedRef.current = false;
+    setAutoPaused(false);
+    setStatus("paused");
+    setSmoothedSpeed(0);
+    persist("paused");
+  }, [persist, setStatus]);
 
   const reset = useCallback(() => {
     pointsRef.current = [];
@@ -791,7 +821,7 @@ function useActivityTrackerCore() {
     manualPausedRef.current = false;
     breakNextRef.current = false;
     prevGoodRef.current = null;
-    stopWindowRef.current = [];
+    stopWindowRef.current = []; rawTrailRef.current = [];
     activityTypeRef.current = null;
     activityIdRef.current = null;
     autoPausedRef.current = false;
@@ -920,6 +950,7 @@ function useActivityTrackerCore() {
     pause,
     resume,
     finalize,
+    restoreAfterFailedSave,
     discard,
     reset,
     restoreOrphan,

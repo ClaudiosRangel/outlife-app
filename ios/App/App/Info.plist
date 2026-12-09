@@ -75,6 +75,8 @@
 	<key>NSLocationAlwaysUsageDescription</key>
 	<string>O OutVitar precisa da localização em segundo plano para continuar registrando seu trajeto com precisão durante a atividade.</string>
 	<!-- Câmera e galeria: foto de perfil, foto de destino/rota e posts da comunidade. -->
+	<key>NSMicrophoneUsageDescription</key>
+	<string>O OutVitar usa o microfone para você enviar mensagens de voz no chat.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>O OutVitar usa a câmera para você adicionar fotos ao seu perfil, às rotas e às publicações da comunidade.</string>
 	<key>NSPhotoLibraryUsageDescription</key>

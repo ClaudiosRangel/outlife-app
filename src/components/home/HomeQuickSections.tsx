@@ -105,6 +105,7 @@ export function HomeFriendsNow() {
               <Link
                 key={p.id}
                 to="/explorar"
+                search={{ amigo: p.id }}
                 className="flex w-16 shrink-0 flex-col items-center text-center"
               >
                 <span className="relative">

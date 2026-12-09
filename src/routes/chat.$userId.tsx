@@ -7,7 +7,8 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, Send, Loader2, Pencil, Trash2, X, Check, CheckCheck } from "lucide-react";
+import { ArrowLeft, Send, Loader2, Pencil, Trash2, X, Check, CheckCheck, ImagePlus } from "lucide-react";
+import { VoiceMessage, VoiceRecorder } from "@/components/chat/VoiceRecorder";
 import { toast } from "sonner";
 import { StatusBar } from "@/components/StatusBar";
 import { Button } from "@/components/ui/button";
@@ -21,6 +22,9 @@ import {
   editDirectMessage,
   deleteDirectMessage,
   resolveAsset,
+  sendDirectMedia,
+  signChatMediaUrls,
+  deleteChatMediaFile,
 } from "@/lib/api";
 import avatarFallback from "@/assets/avatar-default.svg";
 
@@ -43,6 +47,9 @@ function ChatPage() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
+  const photoInputRef = useRef<HTMLInputElement>(null);
+  const [recordingVoice, setRecordingVoice] = useState(false);
+  const [photoViewer, setPhotoViewer] = useState<string | null>(null);
 
   const { data: other } = useQuery({
     queryKey: ["public-profile", userId],
@@ -54,6 +61,15 @@ function ChatPage() {
     queryFn: () => fetchMessagesWith(userId),
     enabled: !!user,
     refetchInterval: 5000,
+  });
+
+  // Links temporários das fotos/áudios (área privada da conversa).
+  const mediaPaths = messages.map((m) => m.media_path).filter((p): p is string => !!p);
+  const { data: mediaUrls = {} } = useQuery({
+    queryKey: ["chat-media-urls", userId, mediaPaths.join("|")],
+    queryFn: () => signChatMediaUrls(mediaPaths),
+    enabled: mediaPaths.length > 0,
+    staleTime: 50 * 60 * 1000,
   });
 
   // Marca as recebidas como lidas ao abrir/atualizar.
@@ -109,8 +125,19 @@ function ChatPage() {
     onError: (e: Error) => toast.error(e.message),
   });
 
+  const mediaMut = useMutation({
+    mutationFn: (v: { kind: "image" | "audio"; blob: Blob; durationMs?: number }) =>
+      sendDirectMedia(userId, v.kind, v.blob, { durationMs: v.durationMs }),
+    onSuccess: () => refresh(),
+    onError: (e: Error) => toast.error(e.message || "Não foi possível enviar."),
+  });
+
   const deleteMut = useMutation({
-    mutationFn: (id: string) => deleteDirectMessage(id),
+    mutationFn: async (id: string) => {
+      const path = messages.find((x) => x.id === id)?.media_path;
+      await deleteDirectMessage(id);
+      if (path) await deleteChatMediaFile(path);
+    },
     onSuccess: () => {
       setSelectedId(null);
       refresh();
@@ -138,6 +165,7 @@ function ChatPage() {
   };
 
   const busy = sendMut.isPending || editMut.isPending;
+  const hasText = text.trim().length > 0;
 
   return (
     <div className="flex h-full min-h-0 flex-col">
@@ -165,20 +193,24 @@ function ChatPage() {
         ) : (
           messages.map((m) => {
             const mine = m.sender_id === user?.id;
+            const isMedia = !!m.media_type;
+            const mediaUrl = m.media_path ? mediaUrls[m.media_path] : undefined;
             const editable = mine && !m.read_at;
             const editing = editingId === m.id;
             return (
               <div key={m.id} className={`flex items-center gap-1 ${mine ? "justify-end" : "justify-start"}`}>
                 {editable && !editing && (
                   <div className="flex shrink-0 items-center gap-0.5" onClick={(e) => e.stopPropagation()}>
-                    <button
-                      type="button"
-                      aria-label="Editar mensagem"
-                      onClick={() => startEdit(m.id, m.text)}
-                      className="grid h-8 w-8 place-items-center rounded-full text-muted-foreground hover:bg-secondary hover:text-foreground"
-                    >
-                      <Pencil size={15} />
-                    </button>
+                    {!isMedia && (
+                      <button
+                        type="button"
+                        aria-label="Editar mensagem"
+                        onClick={() => startEdit(m.id, m.text)}
+                        className="grid h-8 w-8 place-items-center rounded-full text-muted-foreground hover:bg-secondary hover:text-foreground"
+                      >
+                        <Pencil size={15} />
+                      </button>
+                    )}
                     <button
                       type="button"
                       aria-label="Excluir mensagem"
@@ -197,7 +229,28 @@ function ChatPage() {
                     mine ? "bg-primary text-primary-foreground" : "bg-card shadow-card"
                   } ${editing ? "ring-2 ring-offset-2 ring-primary" : ""}`}
                 >
-                  <span className="whitespace-pre-wrap break-words">{m.text}</span>
+                  {m.media_type === "image" && (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        if (mediaUrl) setPhotoViewer(mediaUrl);
+                      }}
+                      className="-mx-1 -mt-0.5 mb-1 block overflow-hidden rounded-xl"
+                    >
+                      {mediaUrl ? (
+                        <img src={mediaUrl} alt="Foto" loading="lazy" className="max-h-64 w-56 object-cover" />
+                      ) : (
+                        <span className="grid h-40 w-56 place-items-center bg-black/10">
+                          <Loader2 size={18} className="animate-spin" />
+                        </span>
+                      )}
+                    </button>
+                  )}
+                  {m.media_type === "audio" && (
+                    <VoiceMessage src={mediaUrl} durationMs={m.media_duration_ms} mine={mine} />
+                  )}
+                  {(!isMedia || m.text) && <span className="whitespace-pre-wrap break-words">{m.text}</span>}
                   {mine && (
                     <span className="mt-0.5 flex items-center justify-end gap-1 text-[10px] opacity-80">
                       {m.edited_at && <span>editada</span>}
@@ -223,29 +276,84 @@ function ChatPage() {
           </button>
         </div>
       )}
+      {mediaMut.isPending && (
+        <div className="flex items-center gap-2 border-t border-border bg-secondary px-3 py-1.5 text-xs">
+          <Loader2 size={12} className="animate-spin" /> Enviando…
+        </div>
+      )}
       <div className="flex items-center gap-2 border-t border-border bg-card p-3" style={{ paddingBottom: "calc(var(--sab) + 0.75rem)" }}>
-        <Input
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" && !e.shiftKey) {
-              e.preventDefault();
-              handleSend();
-            }
+        {/* Foto: galeria ou câmera (o celular oferece as duas opções). */}
+        <input
+          ref={photoInputRef}
+          type="file"
+          accept="image/*"
+          className="hidden"
+          onChange={(e) => {
+            const f = e.target.files?.[0];
+            e.target.value = "";
+            if (f) mediaMut.mutate({ kind: "image", blob: f });
           }}
-          placeholder={editingId ? "Altere a mensagem…" : "Escreva uma mensagem…"}
-          className="flex-1"
         />
-        <Button size="icon" className="shrink-0 rounded-full" onClick={handleSend} disabled={busy}>
-          {busy ? (
-            <Loader2 size={16} className="animate-spin" />
-          ) : editingId ? (
-            <Check size={16} />
-          ) : (
-            <Send size={16} />
-          )}
-        </Button>
+        {!recordingVoice && !editingId && (
+          <button
+            type="button"
+            onClick={() => photoInputRef.current?.click()}
+            disabled={mediaMut.isPending}
+            aria-label="Enviar foto"
+            className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-secondary hover:text-foreground disabled:opacity-50"
+          >
+            <ImagePlus size={20} />
+          </button>
+        )}
+        {!recordingVoice && (
+          <Input
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !e.shiftKey) {
+                e.preventDefault();
+                handleSend();
+              }
+            }}
+            placeholder={editingId ? "Altere a mensagem…" : "Escreva uma mensagem…"}
+            className="flex-1"
+          />
+        )}
+        {/* Sem texto: microfone (como no WhatsApp). Com texto: enviar. */}
+        {hasText || editingId ? (
+          <Button size="icon" className="shrink-0 rounded-full" onClick={handleSend} disabled={busy}>
+            {busy ? (
+              <Loader2 size={16} className="animate-spin" />
+            ) : editingId ? (
+              <Check size={16} />
+            ) : (
+              <Send size={16} />
+            )}
+          </Button>
+        ) : (
+          <VoiceRecorder
+            sending={mediaMut.isPending}
+            onRecordingChange={setRecordingVoice}
+            onSend={(blob, durationMs) => mediaMut.mutate({ kind: "audio", blob, durationMs })}
+          />
+        )}
       </div>
+      {photoViewer && (
+        <button
+          type="button"
+          aria-label="Fechar"
+          onClick={() => setPhotoViewer(null)}
+          className="fixed inset-0 z-[3000] grid place-items-center bg-black/95 p-4"
+        >
+          <span
+            className="absolute right-4 grid h-11 w-11 place-items-center rounded-full bg-white/15 text-white"
+            style={{ top: "calc(var(--sat, 0px) + 0.75rem)" }}
+          >
+            <X size={20} />
+          </span>
+          <img src={photoViewer} alt="Foto" className="max-h-full max-w-full rounded-xl object-contain" />
+        </button>
+      )}
     </div>
   );
 }

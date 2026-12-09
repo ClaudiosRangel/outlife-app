@@ -226,7 +226,7 @@ export function ProfileView({
         {/* Selo textual ao vivo (toque leva ao mapa/Explorar) */}
         {isLive && (
           <button
-            onClick={() => navigate({ to: "/explorar" })}
+            onClick={() => navigate({ to: "/explorar", search: { amigo: viewedUserId } })}
             className="mt-3 flex w-full items-center justify-center gap-2 rounded-2xl bg-white/15 py-2.5 text-sm font-semibold backdrop-blur-md"
           >
             <Radio size={16} className="animate-pulse" />
