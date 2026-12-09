@@ -905,6 +905,101 @@ export async function updateActivityImage(activityId: string, imageUrl: string |
     .eq("author_id", userData.user.id);
 }
 
+export const MAX_ACTIVITY_PHOTOS = 10;
+
+/**
+ * Fotos da atividade (as que a pessoa escolheu, sem a imagem do mapa). Vêm do
+ * post da atividade na comunidade (`media`); atividades antigas usam a foto
+ * única `image_url`.
+ */
+export async function fetchActivityGallery(activityId: string): Promise<string[]> {
+  const { data: post } = await supabase
+    .from("community_posts")
+    .select("media, image_url")
+    .eq("activity_id" as never, activityId as never)
+    .order("created_at", { ascending: true })
+    .limit(1)
+    .maybeSingle();
+  const media = (post as { media?: { type?: string; url?: string }[] | null } | null)?.media;
+  const fromPost = Array.isArray(media)
+    ? media.filter((m) => m?.type === "image" && typeof m.url === "string").map((m) => m.url as string)
+    : [];
+  if (fromPost.length > 0) return fromPost;
+  const { data: act } = await supabase
+    .from("user_activities" as never)
+    .select("image_url, map_snapshot_url")
+    .eq("id", activityId)
+    .maybeSingle();
+  const a = act as { image_url?: string | null; map_snapshot_url?: string | null } | null;
+  return a?.image_url && a.image_url !== a.map_snapshot_url ? [a.image_url] : [];
+}
+
+/**
+ * Adiciona várias fotos à atividade (como no Instagram). Sobe cada uma, grava
+ * no post da comunidade (carrossel "1/N" + mapa) e usa a 1ª como capa da
+ * atividade quando ainda não houver. Retorna a galeria atualizada.
+ */
+export async function addActivityImages(activityId: string, files: File[]): Promise<string[]> {
+  const { data: userData } = await supabase.auth.getUser();
+  if (!userData.user) throw new Error("Não autenticado");
+  const current = await fetchActivityGallery(activityId);
+  const room = MAX_ACTIVITY_PHOTOS - current.length;
+  if (room <= 0) throw new Error(`Máximo de ${MAX_ACTIVITY_PHOTOS} fotos por atividade.`);
+  const uploaded: string[] = [];
+  for (const f of files.slice(0, room)) uploaded.push(await uploadActivityImage(f));
+  const gallery = [...current, ...uploaded];
+  const media = gallery.map((url) => ({ type: "image" as const, url }));
+
+  const { data: act } = await supabase
+    .from("user_activities" as never)
+    .select("image_url, map_snapshot_url")
+    .eq("id", activityId)
+    .eq("user_id", userData.user.id)
+    .maybeSingle();
+  const a = act as { image_url?: string | null; map_snapshot_url?: string | null } | null;
+  if (!a) throw new Error("Atividade não encontrada.");
+  if (!a.image_url || a.image_url === a.map_snapshot_url) {
+    await supabase
+      .from("user_activities" as never)
+      .update({ image_url: gallery[0] } as never)
+      .eq("id", activityId)
+      .eq("user_id", userData.user.id);
+  }
+  const { error } = await supabase
+    .from("community_posts")
+    .update({ media } as never)
+    .eq("activity_id" as never, activityId as never)
+    .eq("author_id", userData.user.id);
+  if (error) throw error;
+  return gallery;
+}
+
+/** Remove uma foto da galeria da atividade. */
+export async function removeActivityImage(activityId: string, url: string): Promise<string[]> {
+  const { data: userData } = await supabase.auth.getUser();
+  if (!userData.user) throw new Error("Não autenticado");
+  const gallery = (await fetchActivityGallery(activityId)).filter((u) => u !== url);
+  const { error } = await supabase
+    .from("community_posts")
+    .update({ media: gallery.map((u) => ({ type: "image", url: u })) } as never)
+    .eq("activity_id" as never, activityId as never)
+    .eq("author_id", userData.user.id);
+  if (error) throw error;
+  const { data: act } = await supabase
+    .from("user_activities" as never)
+    .select("image_url")
+    .eq("id", activityId)
+    .maybeSingle();
+  if ((act as { image_url?: string | null } | null)?.image_url === url) {
+    await supabase
+      .from("user_activities" as never)
+      .update({ image_url: gallery[0] ?? null } as never)
+      .eq("id", activityId)
+      .eq("user_id", userData.user.id);
+  }
+  return gallery;
+}
+
 export async function finishActivity(
   id: string,
   payload: {

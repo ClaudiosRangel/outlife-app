@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import { SafeImage } from "@/components/SafeImage";
 import { SafeVideo } from "@/components/SafeVideo";
 import type { CardMedia } from "@/lib/community-card";
+import { ActivityRouteMap } from "@/components/community/ActivityRouteMap";
 
 /**
  * Carrossel horizontal (scroll-snap) das mídias do card: mapa, fotos, vídeos.
@@ -76,6 +77,13 @@ function MediaItem({
 }) {
   if (item.kind === "video") {
     return <SafeVideo src={item.url} posterSrc={poster} />;
+  }
+  if (item.kind === "route") {
+    return (
+      <button type="button" className="block w-full" onClick={onPress} aria-label={ariaLabel}>
+        <ActivityRouteMap activityId={item.url} />
+      </button>
+    );
   }
   return (
     <SafeImage

@@ -1,7 +1,8 @@
 // Lógica pura do card da comunidade (spec comunidade-card-strava).
 // Sem dependências de React para ser testável isoladamente.
 
-export type CardMediaKind = "map" | "photo" | "video";
+/** "route": trajeto desenhado da atividade (url = id da atividade). */
+export type CardMediaKind = "map" | "photo" | "video" | "route";
 export type CardMedia = {
   kind: CardMediaKind;
   /** URL da mídia. Para vídeo, é o src; o poster é resolvido no componente. */

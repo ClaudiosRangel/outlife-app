@@ -45,6 +45,7 @@ import { getActivityIcon } from "@/lib/activity-icons";
 import { Skeleton } from "@/components/ui/skeleton";
 import avatarFallback from "@/assets/avatar-default.svg";
 import community1 from "@/assets/community-1.jpg";
+import { ActivityRouteMap } from "@/components/community/ActivityRouteMap";
 
 type ProfileTab = "atividades" | "posts" | "conquistas";
 
@@ -367,12 +368,32 @@ function PostsTab({ posts, onOpen }: { posts: UserPostSummary[]; onOpen: (p: Use
           onClick={() => onOpen(p)}
           className="relative aspect-square overflow-hidden rounded-lg bg-muted"
         >
-          <img
-            src={resolveAsset(p.image_url, community1)}
-            alt=""
-            loading="lazy"
-            className="h-full w-full object-cover"
-          />
+          {(() => {
+            // Capa: 1ª foto do post; sem foto, o mapa do percurso da
+            // atividade (nunca a imagem padrão quando há trajeto).
+            const media = (p as { media?: { type?: string; url?: string }[] | null }).media;
+            const firstImage = Array.isArray(media) ? media.find((m) => m?.type === "image" && m.url)?.url : undefined;
+            const cover = p.image_url || firstImage;
+            if (cover) {
+              return <img src={resolveAsset(cover, community1)} alt="" loading="lazy" className="h-full w-full object-cover" />;
+            }
+            if (p.activity_id) return <ActivityRouteMap activityId={p.activity_id} fill />;
+            const firstVideo =
+              p.video_url ||
+              (Array.isArray(media) ? media.find((m) => m?.type === "video" && m.url)?.url : undefined);
+            if (firstVideo) {
+              return (
+                <video
+                  src={`${firstVideo}#t=0.5`}
+                  muted
+                  playsInline
+                  preload="metadata"
+                  className="pointer-events-none h-full w-full object-cover"
+                />
+              );
+            }
+            return <img src={community1} alt="" loading="lazy" className="h-full w-full object-cover" />;
+          })()}
           {Array.isArray((p as { media?: unknown[] | null }).media) && ((p as { media?: unknown[] }).media?.length ?? 0) > 1 ? (
             <span className="absolute right-1 top-1 rounded bg-black/50 px-1 text-[9px] font-bold text-white">❐ {(p as { media?: unknown[] }).media?.length}</span>
           ) : p.video_url && (

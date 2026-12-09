@@ -56,26 +56,28 @@ export function buildRoutePath(coords: LngLat[]): { d: string; start: [number, n
   return { d, start: xy[0], end: xy[xy.length - 1] };
 }
 
-export function ActivityRouteMap({ activityId }: { activityId: string }) {
+export function ActivityRouteMap({ activityId, fill = false }: { activityId: string; fill?: boolean }) {
   const { data: coords, isLoading } = useQuery({
     queryKey: ["activity-route", activityId],
     queryFn: () => fetchRoute(activityId),
     staleTime: 10 * 60_000,
   });
 
-  const frame = "relative w-full overflow-hidden bg-[#e8efe3]";
-  if (isLoading) return <div className={frame} style={{ aspectRatio: `${W} / ${H}` }} />;
+  const frame = `relative w-full overflow-hidden bg-[#e8efe3]${fill ? " h-full" : ""}`;
+  // fill: ocupa o espaço do pai (ex.: quadrado da grade do perfil).
+  const ratio = fill ? undefined : { aspectRatio: `${W} / ${H}` };
+  if (isLoading) return <div className={frame} style={ratio} />;
   if (!coords) {
     return (
-      <div className={`${frame} grid place-items-center text-muted-foreground`} style={{ aspectRatio: `${W} / ${H}` }}>
+      <div className={`${frame} grid place-items-center text-muted-foreground`} style={ratio}>
         <RouteIcon size={32} />
       </div>
     );
   }
   const { d, start, end } = buildRoutePath(coords);
   return (
-    <div className={frame} style={{ aspectRatio: `${W} / ${H}` }}>
-      <svg viewBox={`0 0 ${W} ${H}`} className="h-full w-full" role="img" aria-label="Mapa do percurso">
+    <div className={frame} style={ratio}>
+      <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio={fill ? "xMidYMid slice" : undefined} className="h-full w-full" role="img" aria-label="Mapa do percurso">
         <defs>
           <pattern id={`g-${activityId}`} width="40" height="40" patternUnits="userSpaceOnUse">
             <path d="M40 0H0V40" fill="none" stroke="#c9d6c0" strokeWidth="1" />

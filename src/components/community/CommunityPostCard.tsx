@@ -178,12 +178,18 @@ export function CommunityPostCard({
   }
 
   // Mídias do carrossel (mapa → foto → vídeo).
-  const media = buildCardMedia({
+  const builtMedia = buildCardMedia({
     mapSnapshotUrl: isActivity ? act!.mapSnapshotUrl : null,
     imageUrl: post.realImg ?? (isActivity ? act!.imageUrl : null),
     videoUrl: post.videoUrl ?? (isActivity ? act!.videoUrl : null),
     media: post.media ?? null,
   });
+  // Atividade com fotos mas sem imagem do mapa salva: o trajeto desenhado
+  // entra como 1ª página do carrossel (fotos + mapa, como no Strava).
+  const media =
+    isActivity && post.activityId && builtMedia.length > 0 && !builtMedia.some((m) => m.kind === "map")
+      ? [{ kind: "route" as const, url: post.activityId }, ...builtMedia]
+      : builtMedia;
   const poster = post.realImg ?? (isActivity ? act!.mapSnapshotUrl ?? undefined : undefined) ?? undefined;
 
   const description = post.text || (isActivity ? act!.description ?? "" : "");

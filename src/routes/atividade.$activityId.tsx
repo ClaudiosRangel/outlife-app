@@ -4,7 +4,15 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, Clock, Route as RouteIcon, Calendar, Share2, Loader2, Mountain, ImagePlus, Flag } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
-import { fetchActivityById, fetchActivityTypes, uploadActivityImage, updateActivityImage, createSegment } from "@/lib/api";
+import {
+  fetchActivityById,
+  fetchActivityTypes,
+  createSegment,
+  fetchActivityGallery,
+  addActivityImages,
+  removeActivityImage,
+  MAX_ACTIVITY_PHOTOS,
+} from "@/lib/api";
 import { StatusBar } from "@/components/StatusBar";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
@@ -15,7 +23,7 @@ import { generateActivityStory, type StoryMetric } from "@/lib/story-generator";
 import { generateActivityVideo, canExportVideo } from "@/lib/activity-video-export";
 import { shareContent } from "@/lib/share";
 import { useAuth } from "@/hooks/use-auth";
-import { Film, Video, Sparkles, Clapperboard } from "lucide-react";
+import { Film, Video, Sparkles, Clapperboard, X as XIcon } from "lucide-react";
 
 const ActivityReplayMap = lazy(() => import("@/components/ActivityReplayMap"));
 const ActivityReplayCinematic = lazy(() => import("@/components/ActivityReplayCinematic"));
@@ -119,17 +127,29 @@ function ActivityDetailPage() {
   const qc = useQueryClient();
   const imageInputRef = useRef<HTMLInputElement>(null);
   const isOwner = !!user && !!activity && activity.user_id === user.id;
+  // Galeria de fotos da atividade (várias, como no Instagram).
+  const { data: gallery = [] } = useQuery({
+    queryKey: ["activity-gallery", activityId],
+    queryFn: () => fetchActivityGallery(activityId),
+  });
+  const refreshGallery = () => {
+    qc.invalidateQueries({ queryKey: ["activity-gallery", activityId] });
+    qc.invalidateQueries({ queryKey: ["activity", activityId] });
+    qc.invalidateQueries({ queryKey: ["community-posts"] });
+  };
   const changeImageMut = useMutation({
-    mutationFn: async (file: File) => {
-      const url = await uploadActivityImage(file);
-      await updateActivityImage(activityId, url);
-      return url;
+    mutationFn: (files: File[]) => addActivityImages(activityId, files),
+    onSuccess: (g) => {
+      toast.success(
+        t("activity.imagesAdded", { defaultValue: "Fotos adicionadas! ({{count}}/{{max}})", count: g.length, max: MAX_ACTIVITY_PHOTOS }),
+      );
+      refreshGallery();
     },
-    onSuccess: () => {
-      toast.success(t("activity.imageUpdated", { defaultValue: "Imagem atualizada!" }));
-      qc.invalidateQueries({ queryKey: ["activity", activityId] });
-      qc.invalidateQueries({ queryKey: ["community-posts"] });
-    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+  const removeImageMut = useMutation({
+    mutationFn: (url: string) => removeActivityImage(activityId, url),
+    onSuccess: () => refreshGallery(),
     onError: (e: Error) => toast.error(e.message),
   });
 
@@ -400,15 +420,12 @@ function ActivityDetailPage() {
       {/* Descrição e foto opcionais adicionadas ao finalizar o
           rastreamento (ver `atividade.rastrear.tsx`). Só exibidas quando
           presentes. */}
-      {activity?.image_url && (
-        <div className="mx-5 mt-4">
-          <img
-            src={activity.image_url}
-            alt=""
-            loading="lazy"
-            className="h-56 w-full rounded-2xl object-cover shadow-card"
-          />
-        </div>
+      {gallery.length > 0 && (
+        <ActivityGallery
+          urls={gallery}
+          onOpen={setPhotoViewer}
+          onRemove={isOwner ? (url) => removeImageMut.mutate(url) : undefined}
+        />
       )}
       {activity?.description && (
         <div className="mx-5 mt-4 rounded-2xl bg-card p-4 shadow-card">
@@ -576,23 +593,41 @@ function ActivityDetailPage() {
             ref={imageInputRef}
             type="file"
             accept="image/jpeg,image/png,image/webp"
+            multiple
             className="hidden"
             onChange={(e) => {
-              const f = e.target.files?.[0];
-              if (f) changeImageMut.mutate(f);
+              const files = Array.from(e.target.files ?? []);
               e.currentTarget.value = "";
+              if (files.length === 0) return;
+              const room = MAX_ACTIVITY_PHOTOS - gallery.length;
+              if (files.length > room) {
+                toast.info(
+                  t("activity.imagesLimit", {
+                    defaultValue: "Máximo de {{max}} fotos por atividade: serão adicionadas {{n}}.",
+                    max: MAX_ACTIVITY_PHOTOS,
+                    n: Math.max(0, room),
+                  }),
+                );
+              }
+              changeImageMut.mutate(files);
             }}
           />
           <Button
             variant="outline"
             className="h-11 w-full rounded-2xl"
             onClick={() => imageInputRef.current?.click()}
-            disabled={changeImageMut.isPending}
+            disabled={changeImageMut.isPending || gallery.length >= MAX_ACTIVITY_PHOTOS}
           >
             {changeImageMut.isPending ? <Loader2 size={16} className="animate-spin" /> : <ImagePlus size={16} />}
-            {activity?.image_url
-              ? t("activity.changeImage", { defaultValue: "Trocar imagem" })
-              : t("activity.addImage", { defaultValue: "Adicionar imagem" })}
+            {changeImageMut.isPending
+              ? t("activity.uploadingImages", { defaultValue: "Enviando fotos…" })
+              : gallery.length > 0
+                ? t("activity.addMoreImages", {
+                    defaultValue: "Adicionar fotos ({{count}}/{{max}})",
+                    count: gallery.length,
+                    max: MAX_ACTIVITY_PHOTOS,
+                  })
+                : t("activity.addImages", { defaultValue: "Adicionar fotos" })}
           </Button>
           {/* Criar segmento do trajeto (spec segmentos) */}
           <Button
@@ -661,6 +696,62 @@ function SummaryStat({ value, label, big = false }: { value: string; label: stri
         {value}
       </div>
       <div className="mt-0.5 text-[10px] uppercase tracking-wider text-muted-foreground">{label}</div>
+    </div>
+  );
+}
+
+/** Fotos da atividade em carrossel (1/N), como no Instagram. */
+function ActivityGallery({
+  urls,
+  onOpen,
+  onRemove,
+}: {
+  urls: string[];
+  onOpen: (url: string) => void;
+  onRemove?: (url: string) => void;
+}) {
+  const [index, setIndex] = useState(0);
+  const ref = useRef<HTMLDivElement>(null);
+  const onScroll = () => {
+    const el = ref.current;
+    if (!el || el.clientWidth === 0) return;
+    setIndex(Math.max(0, Math.min(urls.length - 1, Math.round(el.scrollLeft / el.clientWidth))));
+  };
+  return (
+    <div className="relative mx-5 mt-4 overflow-hidden rounded-2xl shadow-card">
+      <div ref={ref} onScroll={onScroll} className="flex snap-x snap-mandatory overflow-x-auto scrollbar-hide">
+        {urls.map((url) => (
+          <div key={url} className="relative w-full shrink-0 snap-center">
+            <button type="button" onClick={() => onOpen(url)} className="block w-full">
+              <img src={url} alt="" loading="lazy" className="h-72 w-full object-cover" />
+            </button>
+            {onRemove && (
+              <button
+                type="button"
+                onClick={() => {
+                  if (window.confirm("Remover esta foto da atividade?")) onRemove(url);
+                }}
+                aria-label="Remover foto"
+                className="absolute left-3 top-3 grid h-8 w-8 place-items-center rounded-full bg-black/55 text-white"
+              >
+                <XIcon size={16} />
+              </button>
+            )}
+          </div>
+        ))}
+      </div>
+      {urls.length > 1 && (
+        <>
+          <span className="pointer-events-none absolute right-3 top-3 rounded-full bg-black/60 px-2 py-0.5 text-xs font-semibold text-white">
+            {index + 1}/{urls.length}
+          </span>
+          <div className="pointer-events-none absolute inset-x-0 bottom-2 flex justify-center gap-1.5">
+            {urls.map((_, i) => (
+              <span key={i} className={`h-1.5 rounded-full ${i === index ? "w-4 bg-white" : "w-1.5 bg-white/60"}`} />
+            ))}
+          </div>
+        </>
+      )}
     </div>
   );
 }
