@@ -2537,6 +2537,8 @@ export type DirectMessage = {
   /** Caminho no bucket privado `chat-media` (remetente/destinatário/arquivo). */
   media_path?: string | null;
   media_duration_ms?: number | null;
+  /** Quem curtiu a mensagem (participantes da conversa). */
+  liked_by?: string[] | null;
 };
 
 export type Conversation = {
@@ -2578,7 +2580,7 @@ export async function fetchMessagesWith(otherId: string): Promise<DirectMessage[
   const uid = userData.user.id;
   const { data, error } = await supabase
     .from("direct_messages" as never)
-    .select("id, sender_id, recipient_id, text, read_at, created_at, edited_at, media_type, media_path, media_duration_ms")
+    .select("*")
     .or(
       `and(sender_id.eq.${uid},recipient_id.eq.${otherId}),and(sender_id.eq.${otherId},recipient_id.eq.${uid})`,
     )
@@ -2663,6 +2665,14 @@ export async function signChatMediaUrls(paths: string[]): Promise<Record<string,
     if (item.path && item.signedUrl) out[item.path] = item.signedUrl;
   }
   return out;
+}
+
+/** Curte ou descurte uma mensagem do chat (foto, áudio ou texto). */
+export async function toggleDirectMessageLike(messageId: string): Promise<void> {
+  const { error } = await supabase.rpc("toggle_direct_message_like" as never, {
+    _message_id: messageId,
+  } as never);
+  if (error) throw error;
 }
 
 /** Apaga o arquivo de uma mensagem de mídia própria (best-effort). */

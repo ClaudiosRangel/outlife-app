@@ -7,7 +7,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, Send, Loader2, Pencil, Trash2, X, Check, CheckCheck, ImagePlus } from "lucide-react";
+import { ArrowLeft, Send, Loader2, Pencil, Trash2, X, Check, CheckCheck, ImagePlus, Heart } from "lucide-react";
 import { VoiceMessage, VoiceRecorder } from "@/components/chat/VoiceRecorder";
 import { toast } from "sonner";
 import { StatusBar } from "@/components/StatusBar";
@@ -25,6 +25,7 @@ import {
   sendDirectMedia,
   signChatMediaUrls,
   deleteChatMediaFile,
+  toggleDirectMessageLike,
 } from "@/lib/api";
 import avatarFallback from "@/assets/avatar-default.svg";
 
@@ -124,6 +125,28 @@ function ChatPage() {
     },
     onError: (e: Error) => toast.error(e.message),
   });
+
+  // Curtidas: resposta imediata na tela; o servidor confirma em seguida.
+  const [likeOverride, setLikeOverride] = useState<Record<string, boolean>>({});
+  const isLikedByMe = (m: { id: string; liked_by?: string[] | null }) =>
+    likeOverride[m.id] ?? (!!user && (m.liked_by ?? []).includes(user.id));
+  const likeMut = useMutation({
+    mutationFn: (id: string) => toggleDirectMessageLike(id),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["messages", userId] }),
+    onError: (_e, id) => {
+      setLikeOverride((o) => {
+        const next = { ...o };
+        delete next[id];
+        return next;
+      });
+      toast.error("Não foi possível curtir agora.");
+    },
+  });
+  const toggleLike = (m: { id: string; liked_by?: string[] | null }) => {
+    setLikeOverride((o) => ({ ...o, [m.id]: !isLikedByMe(m) }));
+    likeMut.mutate(m.id);
+  };
+  const lastTapRef = useRef<{ id: string; at: number } | null>(null);
 
   const mediaMut = useMutation({
     mutationFn: (v: { kind: "image" | "audio"; blob: Blob; durationMs?: number }) =>
@@ -234,7 +257,21 @@ function ChatPage() {
                       type="button"
                       onClick={(e) => {
                         e.stopPropagation();
-                        if (mediaUrl) setPhotoViewer(mediaUrl);
+                        // Toque duplo curte (como no Instagram); toque simples abre.
+                        const now = Date.now();
+                        const last = lastTapRef.current;
+                        if (last && last.id === m.id && now - last.at < 320) {
+                          lastTapRef.current = null;
+                          if (!isLikedByMe(m)) toggleLike(m);
+                          return;
+                        }
+                        lastTapRef.current = { id: m.id, at: now };
+                        setTimeout(() => {
+                          if (lastTapRef.current?.id === m.id && lastTapRef.current.at === now) {
+                            lastTapRef.current = null;
+                            if (mediaUrl) setPhotoViewer(mediaUrl);
+                          }
+                        }, 330);
                       }}
                       className="-mx-1 -mt-0.5 mb-1 block overflow-hidden rounded-xl"
                     >
@@ -251,6 +288,30 @@ function ChatPage() {
                     <VoiceMessage src={mediaUrl} durationMs={m.media_duration_ms} mine={mine} />
                   )}
                   {(!isMedia || m.text) && <span className="whitespace-pre-wrap break-words">{m.text}</span>}
+                  {isMedia && (() => {
+                    const likedByMe = isLikedByMe(m);
+                    const othersLiked = (m.liked_by ?? []).some((id) => id !== user?.id);
+                    const count = Number(likedByMe) + Number(othersLiked);
+                    return (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          toggleLike(m);
+                        }}
+                        aria-label={likedByMe ? "Descurtir" : "Curtir"}
+                        className={`mt-1 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                          mine ? "bg-white/15" : "bg-secondary"
+                        }`}
+                      >
+                        <Heart
+                          size={13}
+                          className={likedByMe ? "fill-red-500 text-red-500" : othersLiked ? "fill-red-400 text-red-400" : ""}
+                        />
+                        {count > 0 ? count : "Curtir"}
+                      </button>
+                    );
+                  })()}
                   {mine && (
                     <span className="mt-0.5 flex items-center justify-end gap-1 text-[10px] opacity-80">
                       {m.edited_at && <span>editada</span>}

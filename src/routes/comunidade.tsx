@@ -64,7 +64,13 @@ import {
   type CommunityPostCategory,
 } from "@/lib/api";
 import { fetchReactionSummary, toggleReaction, type ReactionKey, type ReactionSummary } from "@/lib/engagement";
-import { FeedAdCard, FeedEventCard, useFeedEvents } from "@/components/community/FeedPromoCards";
+import {
+  FeedAdCard,
+  FeedEventCard,
+  FeedPartnerCard,
+  useFeedEvents,
+  useFeedPartners,
+} from "@/components/community/FeedPromoCards";
 import { interleaveFeed, PROMO_EVERY } from "@/lib/feed-interleave";
 import { MediaPicker, type PickedMedia } from "@/components/community/MediaPicker";
 import {
@@ -269,12 +275,17 @@ export function CommunityFeed({ embedded = false }: { embedded?: boolean }) {
 
   const [activeTab, setActiveTab] = useState<CommunityTab>("forYou");
   const visiblePosts = filterPostsByTab(posts, activeTab);
-  // "Para você": um destaque a cada 4 publicações — anúncios de parceiros um
-  // por vez, depois os próximos eventos (substitui o carrossel do topo).
+  // "Para você": um destaque a cada 3 publicações, revezando anúncio da loja,
+  // parceiro verificado e próximo evento (substitui o carrossel do topo).
   const { data: feedEvents = [] } = useFeedEvents(activeTab === "forYou");
+  const { data: feedPartners = [] } = useFeedPartners(activeTab === "forYou");
   const feedItems =
     activeTab === "forYou"
-      ? interleaveFeed(visiblePosts, communityCampaigns, feedEvents, PROMO_EVERY)
+      ? interleaveFeed(
+          visiblePosts,
+          { ads: communityCampaigns, partners: feedPartners, events: feedEvents },
+          PROMO_EVERY,
+        )
       : visiblePosts.map((post) => ({ kind: "post" as const, post }));
 
   // Avatares de quem curtiu, em lote para os posts visíveis (Req 6.4, sem N+1).
@@ -746,6 +757,7 @@ export function CommunityFeed({ embedded = false }: { embedded?: boolean }) {
           : feedItems.map((item) => {
               if (item.kind === "ad") return <FeedAdCard key={item.key} campaign={item.ad} />;
               if (item.kind === "event") return <FeedEventCard key={item.key} event={item.event} />;
+              if (item.kind === "partner") return <FeedPartnerCard key={item.key} partner={item.partner} />;
               const p = item.post;
               return (
               <CommunityPostCard

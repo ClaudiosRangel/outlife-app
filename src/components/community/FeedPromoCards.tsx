@@ -5,10 +5,10 @@
  */
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { Calendar, MapPin, Users } from "lucide-react";
+import { Calendar, MapPin, ShieldCheck, Star, Users } from "lucide-react";
 import { CampaignCard } from "@/components/StartCampaignBanner";
 import { supabase } from "@/integrations/supabase/client";
-import type { PartnerCampaign } from "@/lib/api";
+import { fetchPartners, type Partner, type PartnerCampaign } from "@/lib/api";
 
 export type FeedEvent = {
   id: string;
@@ -66,6 +66,56 @@ export function useFeedEvents(enabled: boolean) {
       }));
     },
   });
+}
+
+/** Parceiros verificados para intercalar no feed (os mais bem avaliados primeiro). */
+export function useFeedPartners(enabled: boolean) {
+  return useQuery<Partner[]>({
+    queryKey: ["feed-partners"],
+    enabled,
+    staleTime: 10 * 60 * 1000,
+    queryFn: async () => (await fetchPartners()).filter((p) => p.verified).slice(0, 12),
+  });
+}
+
+/** Parceiro verificado no feed, no mesmo visual do Explorar. */
+export function FeedPartnerCard({ partner }: { partner: Partner }) {
+  return (
+    <Link
+      to="/parceiro/$partnerId"
+      params={{ partnerId: partner.id }}
+      className="block overflow-hidden rounded-3xl bg-card shadow-card active:scale-[0.99]"
+    >
+      <div className="relative aspect-[16/9] w-full">
+        <img src={partner.img} alt={partner.name} loading="lazy" className="h-full w-full object-cover" />
+        <div className="absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-black/60 to-transparent" />
+        <span className="absolute left-3 top-3 inline-flex items-center gap-1 rounded-full bg-black/45 px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wider text-white backdrop-blur">
+          <ShieldCheck size={10} strokeWidth={3} className="text-[var(--verified)]" /> Parceiro verificado
+        </span>
+        <span className="absolute bottom-3 left-3 rounded-full bg-white/20 px-2 py-0.5 text-[10px] font-medium text-white backdrop-blur-sm">
+          {partner.subcategory || partner.category}
+        </span>
+      </div>
+      <div className="p-4">
+        <div className="font-display text-lg font-semibold leading-tight">{partner.name}</div>
+        {partner.location && (
+          <div className="mt-1 flex items-center gap-1 text-xs text-muted-foreground">
+            <MapPin size={12} /> {partner.location}
+          </div>
+        )}
+        <div className="mt-3 flex items-center justify-between">
+          <span className="flex items-center gap-1 text-xs">
+            <Star size={13} className="fill-[var(--sun)] text-[var(--sun)]" />
+            <span className="font-semibold">{partner.rating}</span>
+            <span className="text-muted-foreground">({partner.reviews})</span>
+          </span>
+          <span className="inline-flex rounded-full bg-primary px-4 py-1.5 text-xs font-semibold text-primary-foreground">
+            Conhecer
+          </span>
+        </div>
+      </div>
+    </Link>
+  );
 }
 
 export function FeedAdCard({ campaign }: { campaign: PartnerCampaign }) {
