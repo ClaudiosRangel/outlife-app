@@ -118,7 +118,7 @@ function CompletarPerfil() {
     }
   };
 
-  const tooYoung = validation.reason === "too_young";
+  const tooYoung = !validation.ok && validation.reason === "too_young";
 
   return (
     <div className="animate-float-up min-h-screen bg-background pb-12">

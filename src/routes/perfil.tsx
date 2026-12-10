@@ -62,7 +62,7 @@ import {
 import { classifyLevel, levelProgress, type UserLevel } from "@/lib/user-level";
 import { ReferralCard } from "@/components/ReferralCard";
 import type { ActivityType } from "@/lib/activity-metrics";
-import { Activity as ActivityIcon, ArrowLeft as MenuBackIcon, Clock, Route as RouteIcon } from "lucide-react";
+import { Activity as ActivityIcon, ArrowLeft as MenuBackIcon, Clock, Route as RouteIcon, UserPen } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ChecklistCreateDialog } from "@/components/ChecklistCreateDialog";
@@ -327,6 +327,16 @@ function Profile() {
 
       {/* Perfil unificado moderno (hero + selo ao vivo + stats + conquistas + abas). */}
       {user && <ProfileView viewedUserId={user.id} onOpenFollowList={setOpenFriendList} />}
+
+      {/* Editar perfil: foto, nome, bio, data de nascimento etc. (como no Instagram). */}
+      <div className="mx-5 mt-3">
+        <Link
+          to="/configuracoes"
+          className="flex w-full items-center justify-center gap-2 rounded-2xl border border-border bg-card py-2.5 text-sm font-semibold shadow-card active:scale-[0.99]"
+        >
+          <UserPen size={16} /> {t("profile.editProfile", "Editar perfil")}
+        </Link>
+      </div>
 
       {/* Atalhos do dia a dia (o resto fica no Menu). */}
       <div className="mx-5 mt-4 grid grid-cols-4 gap-2">
@@ -705,7 +715,7 @@ function Profile() {
 
       <div className="mx-5 mt-3">
         <Link to="/configuracoes" onClick={() => setMenuOpen(false)} className="flex items-center justify-between rounded-2xl bg-card p-3 shadow-card">
-          <span className="text-sm font-semibold">{t("settings.title", "Configurações da conta")}</span>
+          <span className="text-sm font-semibold">{t("profile.editProfileMenu", "Editar perfil e conta")}</span>
           <ChevronRight size={16} className="text-muted-foreground" />
         </Link>
       </div>

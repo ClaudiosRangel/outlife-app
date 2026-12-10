@@ -186,10 +186,16 @@ export function CommunityPostCard({
   });
   // Atividade com fotos mas sem imagem do mapa salva: o trajeto desenhado
   // entra como 1ª página do carrossel (fotos + mapa, como no Strava).
-  const media =
+  const withRoute =
     isActivity && post.activityId && builtMedia.length > 0 && !builtMedia.some((m) => m.kind === "map")
       ? [{ kind: "route" as const, url: post.activityId }, ...builtMedia]
       : builtMedia;
+  // Atividade com fotos: a CAPA escolhida pelo dono (1ª foto) vem na frente e
+  // o mapa logo depois.
+  const media =
+    isActivity && post.media && post.media.some((m) => m?.type === "image")
+      ? [...withRoute.filter((m) => m.kind === "photo" || m.kind === "video"), ...withRoute.filter((m) => m.kind === "map" || m.kind === "route")]
+      : withRoute;
   const poster = post.realImg ?? (isActivity ? act!.mapSnapshotUrl ?? undefined : undefined) ?? undefined;
 
   const description = post.text || (isActivity ? act!.description ?? "" : "");

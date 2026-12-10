@@ -248,6 +248,19 @@ function ChatPage() {
                   </div>
                 )}
                 <div
+                  onClick={(e) => {
+                    // Toque duplo em qualquer mensagem curte/descurte.
+                    if (m.media_type === "image") return;
+                    e.stopPropagation();
+                    const now = Date.now();
+                    const last = lastTapRef.current;
+                    if (last && last.id === m.id && now - last.at < 320) {
+                      lastTapRef.current = null;
+                      toggleLike(m);
+                      return;
+                    }
+                    lastTapRef.current = { id: m.id, at: now };
+                  }}
                   className={`max-w-[75%] rounded-2xl px-3 py-2 text-left text-sm ${
                     mine ? "bg-primary text-primary-foreground" : "bg-card shadow-card"
                   } ${editing ? "ring-2 ring-offset-2 ring-primary" : ""}`}
@@ -288,10 +301,13 @@ function ChatPage() {
                     <VoiceMessage src={mediaUrl} durationMs={m.media_duration_ms} mine={mine} />
                   )}
                   {(!isMedia || m.text) && <span className="whitespace-pre-wrap break-words">{m.text}</span>}
-                  {isMedia && (() => {
+                  {(() => {
                     const likedByMe = isLikedByMe(m);
                     const othersLiked = (m.liked_by ?? []).some((id) => id !== user?.id);
                     const count = Number(likedByMe) + Number(othersLiked);
+                    // Texto: o coração só aparece quando alguém curtiu (curtir
+                    // é com toque duplo ou pelo coração ao lado do balão).
+                    if (!isMedia && count === 0) return null;
                     return (
                       <button
                         type="button"
@@ -320,6 +336,20 @@ function ChatPage() {
                     </span>
                   )}
                 </div>
+                {/* Curtir mensagem recebida (texto): coração ao lado do balão. */}
+                {!mine && !isMedia && (
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      toggleLike(m);
+                    }}
+                    aria-label={isLikedByMe(m) ? "Descurtir" : "Curtir"}
+                    className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-muted-foreground"
+                  >
+                    <Heart size={15} className={isLikedByMe(m) ? "fill-red-500 text-red-500" : ""} />
+                  </button>
+                )}
               </div>
             );
           })

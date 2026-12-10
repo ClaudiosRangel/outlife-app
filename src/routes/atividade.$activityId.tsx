@@ -11,6 +11,7 @@ import {
   fetchActivityGallery,
   addActivityImages,
   removeActivityImage,
+  setActivityCover,
   MAX_ACTIVITY_PHOTOS,
 } from "@/lib/api";
 import { StatusBar } from "@/components/StatusBar";
@@ -143,6 +144,14 @@ function ActivityDetailPage() {
       toast.success(
         t("activity.imagesAdded", { defaultValue: "Fotos adicionadas! ({{count}}/{{max}})", count: g.length, max: MAX_ACTIVITY_PHOTOS }),
       );
+      refreshGallery();
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+  const coverMut = useMutation({
+    mutationFn: (url: string) => setActivityCover(activityId, url),
+    onSuccess: () => {
+      toast.success(t("activity.coverSet", { defaultValue: "Essa foto agora aparece na frente na comunidade." }));
       refreshGallery();
     },
     onError: (e: Error) => toast.error(e.message),
@@ -425,6 +434,7 @@ function ActivityDetailPage() {
           urls={gallery}
           onOpen={setPhotoViewer}
           onRemove={isOwner ? (url) => removeImageMut.mutate(url) : undefined}
+          onMakeCover={isOwner && gallery.length > 1 ? (url) => coverMut.mutate(url) : undefined}
         />
       )}
       {activity?.description && (
@@ -482,7 +492,8 @@ function ActivityDetailPage() {
 
       {/* Requirement 7.1/7.4/7.5: ação de compartilhar o Share_Banner_Image
           da atividade, com indicador de progresso durante a geração. */}
-      {!isLoading && activity && (
+      {/* Compartilhar (banner, vídeo, story) é só de quem publicou. */}
+      {!isLoading && activity && isOwner && (
         <div className="mx-5 mt-4">
           {/* Frente E (Req 8): seletor de variante do banner (Foto/Mapa),
               exibido só quando ambos os fundos existem. */}
@@ -522,7 +533,9 @@ function ActivityDetailPage() {
       {!isLoading && activity && coords.length >= 2 && (
         <div className="mx-5 mt-4 space-y-2">
           <div className="text-[11px] font-semibold uppercase tracking-widest text-muted-foreground">
-            {t("activity.premiumTitle", { defaultValue: "Replay & compartilhamento" })}
+            {isOwner
+              ? t("activity.premiumTitle", { defaultValue: "Replay & compartilhamento" })
+              : t("activity.replayTitle", { defaultValue: "Replay" })}
           </div>
           <button
             onClick={() => setCinematicOpen(true)}
@@ -532,7 +545,7 @@ function ActivityDetailPage() {
           </button>
           {/* Export de VÍDEO real do replay (compartilhável), quando o
               dispositivo suporta MediaRecorder + canvas.captureStream. */}
-          {canExportVideo() && (
+          {isOwner && canExportVideo() && (
             <button
               onClick={handleExportVideo}
               disabled={exportingVideo}
@@ -550,6 +563,7 @@ function ActivityDetailPage() {
               )}
             </button>
           )}
+          {isOwner && (
           <div className="flex gap-2">
             <button
               onClick={() => videoInputRef.current?.click()}
@@ -566,6 +580,7 @@ function ActivityDetailPage() {
               {t("activity.shareStory", { defaultValue: "Story 9:16" })}
             </button>
           </div>
+          )}
           <input
             ref={videoInputRef}
             type="file"
@@ -663,7 +678,7 @@ function ActivityDetailPage() {
             elevationLabel={elevLabel}
             activityName={activityName}
             onClose={() => setCinematicOpen(false)}
-            onShareVideo={canExportVideo() ? handleExportVideo : undefined}
+            onShareVideo={isOwner && canExportVideo() ? handleExportVideo : undefined}
             sharingVideo={exportingVideo}
             shareProgress={videoProgress}
           />
@@ -705,10 +720,13 @@ function ActivityGallery({
   urls,
   onOpen,
   onRemove,
+  onMakeCover,
 }: {
   urls: string[];
   onOpen: (url: string) => void;
   onRemove?: (url: string) => void;
+  /** Escolhe a foto que aparece na frente na comunidade. */
+  onMakeCover?: (url: string) => void;
 }) {
   const [index, setIndex] = useState(0);
   const ref = useRef<HTMLDivElement>(null);
@@ -735,6 +753,20 @@ function ActivityGallery({
                 className="absolute left-3 top-3 grid h-8 w-8 place-items-center rounded-full bg-black/55 text-white"
               >
                 <XIcon size={16} />
+              </button>
+            )}
+            {urls.length > 1 && urls[0] === url && (
+              <span className="pointer-events-none absolute bottom-7 left-3 rounded-full bg-primary px-2.5 py-1 text-[11px] font-semibold text-primary-foreground">
+                ★ Capa na comunidade
+              </span>
+            )}
+            {onMakeCover && urls[0] !== url && (
+              <button
+                type="button"
+                onClick={() => onMakeCover(url)}
+                className="absolute bottom-7 left-3 rounded-full bg-black/60 px-2.5 py-1 text-[11px] font-semibold text-white backdrop-blur"
+              >
+                ☆ Colocar na frente
               </button>
             )}
           </div>

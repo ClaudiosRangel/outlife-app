@@ -42,6 +42,11 @@ export function useAuthGate() {
     queryKey: ["my-profile", user?.id],
     queryFn: fetchMyProfile,
     enabled: !!user && !loading,
+    // Sem resposta, o "completar cadastro" (nascimento/gênero) nunca era
+    // exigido: tenta de novo até conseguir.
+    retry: 5,
+    retryDelay: (n) => Math.min(1000 * 2 ** n, 15_000),
+    refetchInterval: (q) => (q.state.data === undefined ? 20_000 : false),
   });
 
   // Aceite memorizado no aparelho vale mesmo com a rede oscilando (não tira o

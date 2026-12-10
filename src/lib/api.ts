@@ -974,6 +974,30 @@ export async function addActivityImages(activityId: string, files: File[]): Prom
   return gallery;
 }
 
+/**
+ * Escolhe a foto que aparece NA FRENTE na comunidade (capa): vira a 1ª da
+ * galeria e a imagem principal da atividade e do post.
+ */
+export async function setActivityCover(activityId: string, url: string): Promise<string[]> {
+  const { data: userData } = await supabase.auth.getUser();
+  if (!userData.user) throw new Error("Não autenticado");
+  const current = await fetchActivityGallery(activityId);
+  if (!current.includes(url)) throw new Error("Foto não encontrada nesta atividade.");
+  const gallery = [url, ...current.filter((u) => u !== url)];
+  const { error } = await supabase
+    .from("community_posts")
+    .update({ media: gallery.map((u) => ({ type: "image", url: u })), image_url: url } as never)
+    .eq("activity_id" as never, activityId as never)
+    .eq("author_id", userData.user.id);
+  if (error) throw error;
+  await supabase
+    .from("user_activities" as never)
+    .update({ image_url: url } as never)
+    .eq("id", activityId)
+    .eq("user_id", userData.user.id);
+  return gallery;
+}
+
 /** Remove uma foto da galeria da atividade. */
 export async function removeActivityImage(activityId: string, url: string): Promise<string[]> {
   const { data: userData } = await supabase.auth.getUser();

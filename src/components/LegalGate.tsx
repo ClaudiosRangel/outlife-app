@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, useRouter } from "@tanstack/react-router";
+import { Link, useLocation, useRouter } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { Capacitor } from "@capacitor/core";
@@ -29,13 +29,16 @@ export function LegalGate() {
   const { t } = useTranslation();
   const [signingOut, setSigningOut] = useState(false);
 
-  const pathname = router.state.location.pathname;
+  // Rota REATIVA: antes lia router.state uma vez; quem saía do login para o
+  // Início continuava "no login" para este componente e o termo nunca abria.
+  const pathname = useLocation().pathname;
 
-  const { data: legal } = useQuery({
+  const { data: legal, isError } = useQuery({
     queryKey: ["my-legal-status", user?.id],
     queryFn: fetchMyLegalStatus,
     enabled: !!user && !loading,
     staleTime: 60_000,
+    retry: 3,
   });
 
   const acceptMutation = useMutation({
@@ -62,8 +65,10 @@ export function LegalGate() {
     pathname,
   });
 
-  // Só decide quando já temos o status carregado, para evitar flash.
-  if (!show || (legal === undefined && cachedAccepted !== LEGAL_DOC_VERSION)) return null;
+  // Só decide quando já temos o status carregado, para evitar flash. Se a
+  // consulta falhou (sem internet), mostra o termo mesmo assim: antes o app
+  // liberava tudo sem aceite (e sem o cadastro de nascimento/gênero).
+  if (!show || (legal === undefined && !isError && cachedAccepted !== LEGAL_DOC_VERSION)) return null;
 
   const handleSignOut = async () => {
     setSigningOut(true);
