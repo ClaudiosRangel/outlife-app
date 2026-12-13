@@ -71,60 +71,63 @@ class LocationTrackingPlugin : Plugin() {
         instance = this
     }
 
-    private fun hasBackgroundLocationGranted(): Boolean {
+    /**
+     * Basta a localização "durante o uso" (como no Strava): a gravação roda num
+     * Foreground Service de localização, iniciado com o app aberto, que segue
+     * gravando com a tela apagada ou em outro app. Antes o app exigia "Permitir
+     * o tempo todo", que no Android 11+ só se liga nas configurações (o pedido
+     * dentro do app nem aparece) — e a pessoa via "permissão negada" para sempre.
+     */
+    private fun hasLocationGranted(): Boolean {
         val fine = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
-        val background = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_BACKGROUND_LOCATION) == PackageManager.PERMISSION_GRANTED
-        } else {
-            true // Antes do Android 10, a permissão de foreground já cobre o uso em segundo plano.
-        }
-        return fine && background
+        val coarse = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        return fine || coarse
     }
 
     @PluginMethod
     fun checkBackgroundPermission(call: PluginCall) {
         val result = JSObject()
-        result.put("granted", hasBackgroundLocationGranted())
+        result.put("granted", hasLocationGranted())
         call.resolve(result)
     }
 
     @PluginMethod
     fun requestBackgroundPermission(call: PluginCall) {
-        if (hasBackgroundLocationGranted()) {
+        if (hasLocationGranted()) {
             val result = JSObject()
             result.put("granted", true)
             call.resolve(result)
             return
         }
-        // Solicita primeiro a permissão de localização em uso; a permissão
-        // de segundo plano (Android 10+) é solicitada em seguida, pois o
-        // sistema exige que a de uso já esteja concedida antes de exibir o
-        // diálogo de "permitir todo o tempo".
         requestPermissionForAlias("location", call, "locationPermsCallback")
     }
 
     @PermissionCallback
     private fun locationPermsCallback(call: PluginCall) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            requestPermissionForAlias("backgroundLocation", call, "backgroundPermsCallback")
-        } else {
-            val result = JSObject()
-            result.put("granted", hasBackgroundLocationGranted())
-            call.resolve(result)
-        }
+        val result = JSObject()
+        result.put("granted", hasLocationGranted())
+        call.resolve(result)
     }
 
-    @PermissionCallback
-    private fun backgroundPermsCallback(call: PluginCall) {
-        val result = JSObject()
-        result.put("granted", hasBackgroundLocationGranted())
-        call.resolve(result)
+    /** Abre a tela do app nas configurações (para ligar a localização negada). */
+    @PluginMethod
+    fun openAppSettings(call: PluginCall) {
+        try {
+            val details = Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                data = android.net.Uri.fromParts("package", context.packageName, null)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(details)
+            call.resolve()
+        } catch (e: Exception) {
+            call.reject("Não foi possível abrir as configurações.")
+        }
     }
 
     @PluginMethod
     fun startTracking(call: PluginCall) {
-        if (!hasBackgroundLocationGranted()) {
-            call.reject("Permissão de localização em segundo plano não concedida.")
+        if (!hasLocationGranted()) {
+            call.reject("Permissão de localização não concedida.")
             return
         }
         val minIntervalMs = call.getLong("minIntervalMs", 5000L) ?: 5000L

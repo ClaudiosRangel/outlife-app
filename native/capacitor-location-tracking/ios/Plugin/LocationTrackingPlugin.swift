@@ -24,8 +24,22 @@ public class LocationTrackingPlugin: CAPPlugin, CAPBridgedPlugin, CLLocationMana
         CAPPluginMethod(name: "checkBackgroundPermission", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "startTracking", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "stopTracking", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "openNotificationSettings", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "openNotificationSettings", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "openAppSettings", returnType: CAPPluginReturnPromise)
     ]
+
+    /// Abre os Ajustes do app (para ligar a localização negada).
+    @objc func openAppSettings(_ call: CAPPluginCall) {
+        DispatchQueue.main.async {
+            guard let url = URL(string: UIApplication.openSettingsURLString) else {
+                call.reject("Não foi possível abrir os Ajustes.")
+                return
+            }
+            UIApplication.shared.open(url, options: [:]) { opened in
+                opened ? call.resolve() : call.reject("Não foi possível abrir os Ajustes.")
+            }
+        }
+    }
 
     /// Abre os Ajustes do app (no iOS 16+, direto em Notificações) para a
     /// pessoa ligar a permissão que negou antes. O iOS não repete o pedido.

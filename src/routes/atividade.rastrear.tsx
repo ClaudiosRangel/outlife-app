@@ -40,6 +40,8 @@ import {
 } from "@/components/ui/sheet";
 import { Label } from "@/components/ui/label";
 import { enqueueActivity } from "@/lib/activity-storage";
+import { Capacitor } from "@capacitor/core";
+import { openAppSettings } from "@/lib/open-app-settings";
 import {
   addTrackPhoto,
   countTrackPhotos,
@@ -632,7 +634,24 @@ function TrackActivityPage() {
 
       {tracker.permissionDenied && (
         <div className="mx-5 mt-3 rounded-2xl border border-destructive/30 bg-destructive/10 p-3 text-xs text-destructive">
-          {t("activity.permissionDenied")}
+          <p>
+            {t("activity.permissionDeniedApp", {
+              defaultValue:
+                "O OutVitar está sem permissão de localização. Abra as configurações, toque em Permissões → Localização e escolha \"Permitir durante o uso do app\" (ou \"o tempo todo\"). Depois volte e toque em Iniciar.",
+            })}
+          </p>
+          {Capacitor.isNativePlatform() && (
+            <button
+              type="button"
+              onClick={async () => {
+                const ok = await openAppSettings();
+                if (!ok) toast.info("Abra Configurações → Apps → OutVitar → Permissões → Localização.");
+              }}
+              className="mt-2 w-full rounded-xl bg-destructive py-2.5 text-sm font-semibold text-white"
+            >
+              ⚙️ {t("activity.openSettings", { defaultValue: "Abrir configurações" })}
+            </button>
+          )}
         </div>
       )}
 

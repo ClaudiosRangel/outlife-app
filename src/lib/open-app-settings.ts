@@ -4,7 +4,21 @@
 import { Capacitor } from "@capacitor/core";
 import { LocationTracking } from "@outlife/capacitor-location-tracking";
 
-type WithSettings = { openNotificationSettings?: () => Promise<void> };
+type WithSettings = {
+  openNotificationSettings?: () => Promise<void>;
+  openAppSettings?: () => Promise<void>;
+};
+
+/** Abre a tela do OutVitar nas configurações (ex.: ligar a localização). */
+export async function openAppSettings(): Promise<boolean> {
+  if (!Capacitor.isNativePlatform()) return false;
+  try {
+    await (LocationTracking as unknown as WithSettings).openAppSettings?.();
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 /** true quando abriu as configurações; false quando não deu (web ou app antigo). */
 export async function openNotificationSettings(): Promise<boolean> {
