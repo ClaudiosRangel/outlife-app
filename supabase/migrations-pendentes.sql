@@ -1320,3 +1320,5 @@ alter table public.profile_contacts
 -- 71) 20261209100000_chat-curtir.sql (curtir foto/audio no chat: liked_by + toggle_direct_message_like) - PENDENTE (rodar depois da 70)
 
 -- 72) 20261209110000_post-distancia-longa.sql (texto do post com distancia > 999 km saia ###.#; corrige posts antigos) - PENDENTE
+
+-- 73) 20261213100000_fotos-percurso-no-post.sql (fotos do percurso entram no post da comunidade; corrige atividades antigas) - PENDENTE

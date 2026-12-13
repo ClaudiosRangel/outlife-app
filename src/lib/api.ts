@@ -998,6 +998,39 @@ export async function setActivityCover(activityId: string, url: string): Promise
   return gallery;
 }
 
+/**
+ * Junta fotos (já enviadas) à galeria da atividade: entram no post da
+ * comunidade (carrossel) e viram a capa se ainda não houver foto. Usado pelas
+ * fotos tiradas DURANTE a gravação, que antes só apareciam na faixa "Fotos do
+ * percurso" da tela da atividade. Best-effort: sem post, só não aparece no feed.
+ */
+export async function appendToActivityGallery(activityId: string, urls: string[]): Promise<void> {
+  if (urls.length === 0) return;
+  const { data: userData } = await supabase.auth.getUser();
+  if (!userData.user) return;
+  const current = await fetchActivityGallery(activityId);
+  const gallery = [...current, ...urls.filter((u) => !current.includes(u))].slice(0, MAX_ACTIVITY_PHOTOS);
+  await supabase
+    .from("community_posts")
+    .update({ media: gallery.map((u) => ({ type: "image", url: u })) } as never)
+    .eq("activity_id" as never, activityId as never)
+    .eq("author_id", userData.user.id);
+  const { data: act } = await supabase
+    .from("user_activities" as never)
+    .select("image_url, map_snapshot_url")
+    .eq("id", activityId)
+    .eq("user_id", userData.user.id)
+    .maybeSingle();
+  const a = act as { image_url?: string | null; map_snapshot_url?: string | null } | null;
+  if (a && (!a.image_url || a.image_url === a.map_snapshot_url)) {
+    await supabase
+      .from("user_activities" as never)
+      .update({ image_url: gallery[0] } as never)
+      .eq("id", activityId)
+      .eq("user_id", userData.user.id);
+  }
+}
+
 /** Remove uma foto da galeria da atividade. */
 export async function removeActivityImage(activityId: string, url: string): Promise<string[]> {
   const { data: userData } = await supabase.auth.getUser();

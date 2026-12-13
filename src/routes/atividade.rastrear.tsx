@@ -1,6 +1,6 @@
 import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Play, Pause, Square, Trash2, ArrowLeft, MapPin, Camera, Video, Loader2, Mountain, PauseCircle, Satellite, ListChecks } from "lucide-react";
 import { toast } from "sonner";
 import { useTranslation } from "react-i18next";
@@ -94,6 +94,7 @@ function TrackActivityPage() {
   const navigate = useNavigate();
   const { user, loading: authLoading } = useAuth();
   const tracker = useActivityTracker();
+  const qc = useQueryClient();
 
   // Modo de compartilhamento de localização do próprio usuário
   // (profiles.location_sharing_mode). Enquanto a atividade estiver em
@@ -462,7 +463,20 @@ function TrackActivityPage() {
         if (!finished?.id) throw new Error("O servidor não confirmou o salvamento.");
         const finishedId = finished.id;
         await rekeyTrackPhotos(CURRENT_KEY, `remote:${finishedId}`).catch(() => {});
-        void uploadTrackPhotos(finishedId, `remote:${finishedId}`).catch(() => {});
+        void uploadTrackPhotos(finishedId, `remote:${finishedId}`)
+          .then((photos) => {
+            if (photos.length === 0) return;
+            qc.invalidateQueries({ queryKey: ["activity", finishedId] });
+            qc.invalidateQueries({ queryKey: ["activity-gallery", finishedId] });
+            qc.invalidateQueries({ queryKey: ["community-posts"] });
+          })
+          .catch(() => {
+            toast.info(
+              t("activity.trackPhotosPending", {
+                defaultValue: "As fotos do percurso ainda estão subindo. Elas aparecem na atividade assim que a internet ajudar.",
+              }),
+            );
+          });
 
         return finished;
       } catch (err) {

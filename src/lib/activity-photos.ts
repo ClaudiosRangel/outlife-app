@@ -3,7 +3,7 @@
 // em user_activities.photos; aparecem no mapa e no vídeo do percurso.
 import localforage from "localforage";
 import { supabase } from "@/integrations/supabase/client";
-import { uploadActivityImage } from "@/lib/api";
+import { appendToActivityGallery, uploadActivityImage } from "@/lib/api";
 import { haversineMeters } from "@/lib/haversine";
 
 export type TrackPhoto = { url: string; lat: number; lng: number; ts: number };
@@ -99,8 +99,18 @@ async function doUpload(activityId: string, key: string): Promise<TrackPhoto[]> 
     .eq("id", activityId);
   if (error) throw error;
   for (const id of done) await store.removeItem(id);
+  // Também entram na galeria da atividade (post da comunidade + capa).
+  await appendToActivityGallery(
+    activityId,
+    uploaded.map((u) => u.url),
+  ).catch(() => {});
   if (failure) throw failure;
   return merged;
+}
+
+/** Quantas fotos do percurso ainda estão no aparelho esperando envio. */
+export async function countPendingTrackPhotos(): Promise<number> {
+  return (await all()).filter((p) => p.key !== CURRENT_KEY).length;
 }
 
 /** Reenvia fotos de atividades já sincronizadas cujo upload falhou antes. */

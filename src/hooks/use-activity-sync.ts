@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { toast } from "sonner";
 import { countQueued, flushQueue } from "@/lib/activity-storage";
+import { retryPendingRemotePhotos } from "@/lib/activity-photos";
 
 /**
  * Envia as atividades guardadas no aparelho. Roda na RAIZ do app (antes só
@@ -14,6 +15,9 @@ export function useActivitySync(enabled = true) {
     let cancelled = false;
     const run = async () => {
       try {
+        // Fotos do percurso que falharam ao subir: tenta de novo SEMPRE (antes
+        // só tentava quando havia atividade na fila, e elas ficavam presas).
+        await retryPendingRemotePhotos().catch(() => {});
         if ((await countQueued()) === 0) return;
         const { synced } = await flushQueue();
         if (!cancelled && synced > 0) {
