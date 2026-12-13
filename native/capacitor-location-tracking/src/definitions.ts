@@ -44,6 +44,8 @@ export interface LocationTrackingPlugin {
 
   /** Interrompe a captura de localização em segundo plano. */
   stopTracking(): Promise<void>;
+  /** Abre a tela de notificações do app nas configurações do celular. */
+  openNotificationSettings?(): Promise<void>;
 
   addListener(
     eventName: "locationUpdate",

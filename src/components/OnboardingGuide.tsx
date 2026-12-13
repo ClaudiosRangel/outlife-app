@@ -1,8 +1,9 @@
 // Guia de primeiro uso: 3 telas curtas + preparação (modalidade preferida,
 // localização e notificações). Aparece uma vez para quem se cadastrou depois
 // do lançamento do guia; qualquer um pode rever pelo Perfil.
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Bell, Check, MapPin, Route as RouteIcon, Siren, Users } from "lucide-react";
+import { openNotificationSettings } from "@/lib/open-app-settings";
 import { Capacitor } from "@capacitor/core";
 import { useTranslation } from "react-i18next";
 import { getActivityIcon } from "@/lib/activity-icons";
@@ -58,6 +59,39 @@ export function OnboardingGuide({ onDone }: { onDone: (dontShowAgain: boolean) =
       { enableHighAccuracy: false, timeout: 15_000, maximumAge: 5 * 60_000 },
     );
   };
+
+  // Mostra o estado REAL da permissão de notificação: ao abrir o guia e ao
+  // voltar das configurações do celular (quando a pessoa ligou por lá).
+  useEffect(() => {
+    if (!Capacitor.isNativePlatform()) return;
+    let alive = true;
+    const check = async () => {
+      try {
+        const { PushNotifications } = await import("@capacitor/push-notifications");
+        const res = await PushNotifications.checkPermissions();
+        if (!alive) return;
+        if (res.receive === "granted") {
+          setNotifState((prev) => {
+            if (prev !== "granted") void registerPushForCurrentPlatform().catch(() => {});
+            return "granted";
+          });
+        } else if (res.receive === "denied") {
+          setNotifState((prev) => (prev === "asking" ? prev : "denied"));
+        }
+      } catch {
+        /* ignora */
+      }
+    };
+    void check();
+    const onVisible = () => {
+      if (document.visibilityState === "visible") void check();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      alive = false;
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, []);
 
   const askNotifications = async () => {
     setNotifState("asking");
@@ -133,10 +167,10 @@ export function OnboardingGuide({ onDone }: { onDone: (dontShowAgain: boolean) =
     );
   }
 
-  const permButton = (state: PermState, onClick: () => void, label: string) => (
+  const permButton = (state: PermState, onClick: () => void, label: string, onOpenSettings?: () => void) => (
     <button
       type="button"
-      onClick={onClick}
+      onClick={state === "denied" && onOpenSettings ? onOpenSettings : onClick}
       disabled={state === "asking" || state === "granted"}
       className={`mt-2 flex w-full items-center justify-center gap-2 rounded-xl py-3 text-sm font-semibold ${
         state === "granted"
@@ -151,11 +185,19 @@ export function OnboardingGuide({ onDone }: { onDone: (dontShowAgain: boolean) =
         ? "Permitido"
         : state === "asking"
           ? "Aguardando…"
-          : state === "denied"
-            ? "Não permitido (dá para ativar depois nas configurações do celular)"
-            : label}
+          : state === "denied" && onOpenSettings
+            ? "⚙️ Abrir configurações do celular para permitir"
+            : state === "denied"
+              ? "Não permitido (dá para ativar depois nas configurações do celular)"
+              : label}
     </button>
   );
+  const settingsHint =
+    notifState === "denied" ? (
+      <p className="mt-2 text-xs text-muted-foreground">
+        Na tela que abrir, ligue <b>Notificações</b> do OutVitar e volte para o app.
+      </p>
+    ) : null;
 
   return shell(
     <div className="flex flex-1 flex-col px-5">
@@ -199,7 +241,13 @@ export function OnboardingGuide({ onDone }: { onDone: (dontShowAgain: boolean) =
           <Bell size={16} className="text-primary" /> 3. Notificações
         </div>
         <p className="mt-1 text-xs text-muted-foreground">Para saber de pedidos para seguir, mensagens e alertas de SOS.</p>
-        {permButton(notifState, () => void askNotifications(), "Permitir notificações")}
+        {permButton(
+        notifState,
+        () => void askNotifications(),
+        "Permitir notificações",
+        Capacitor.isNativePlatform() ? () => void openNotificationSettings() : undefined,
+      )}
+      {settingsHint}
       </div>
 
       <div className="flex-1" />

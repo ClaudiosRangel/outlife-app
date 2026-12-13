@@ -142,6 +142,43 @@ class LocationTrackingPlugin : Plugin() {
         call.resolve()
     }
 
+    /**
+     * Abre a tela de notificações do OutVitar nas configurações do Android.
+     * Depois de a pessoa negar, o sistema não mostra mais o pedido: só dá
+     * para ligar por ali. Se a tela específica não abrir (alguns fabricantes),
+     * cai na tela de informações do app.
+     */
+    @PluginMethod
+    fun openNotificationSettings(call: PluginCall) {
+        val pkg = context.packageName
+        val notifIntent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+                putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, pkg)
+            }
+        } else {
+            Intent("android.settings.APP_NOTIFICATION_SETTINGS").apply {
+                putExtra("app_package", pkg)
+                putExtra("app_uid", context.applicationInfo.uid)
+            }
+        }
+        notifIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        try {
+            context.startActivity(notifIntent)
+            call.resolve()
+        } catch (e: Exception) {
+            try {
+                val details = Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                    data = android.net.Uri.fromParts("package", pkg, null)
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                context.startActivity(details)
+                call.resolve()
+            } catch (e2: Exception) {
+                call.reject("Não foi possível abrir as configurações.")
+            }
+        }
+    }
+
     @PluginMethod
     fun stopTracking(call: PluginCall) {
         val intent = Intent(context, LocationTrackingForegroundService::class.java)

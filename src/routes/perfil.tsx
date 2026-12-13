@@ -36,6 +36,8 @@ import { Progress } from "@/components/ui/progress";
 import { Switch } from "@/components/ui/switch";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { toast } from "sonner";
+import { Capacitor } from "@capacitor/core";
+import { openNotificationSettings } from "@/lib/open-app-settings";
 import { useAuth } from "@/hooks/use-auth";
 import { shouldShowForecast } from "@/lib/profile-decorative";
 import { invalidatePushRegistration } from "@/lib/push-registration";
@@ -706,6 +708,24 @@ function Profile() {
             <AccordionItem value="privacidade" className="border-border">
               <AccordionTrigger className="px-5 text-sm font-semibold">Localização e privacidade</AccordionTrigger>
               <AccordionContent className="pb-4">
+      {Capacitor.isNativePlatform() && (
+        <div className="mx-5 mb-3">
+          <button
+            type="button"
+            onClick={async () => {
+              const ok = await openNotificationSettings();
+              if (!ok) toast.info("Abra as configurações do celular → Apps → OutVitar → Notificações.");
+            }}
+            className="flex w-full items-center justify-between rounded-2xl bg-card p-3 text-left shadow-card"
+          >
+            <span>
+              <span className="block text-sm font-semibold">Notificações do OutVitar</span>
+              <span className="block text-xs text-muted-foreground">Ligar ou desligar nas configurações do celular</span>
+            </span>
+            <ChevronRight size={16} className="text-muted-foreground" />
+          </button>
+        </div>
+      )}
       <LocationSharingCard
         currentMode={(profile?.location_sharing_mode as "none" | "friends" | "public" | undefined) ?? "none"}
         lastUpdate={(profile as { location_updated_at?: string | null } | undefined)?.location_updated_at ?? null}

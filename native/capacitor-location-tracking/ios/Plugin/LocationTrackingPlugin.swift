@@ -1,4 +1,5 @@
 import Foundation
+import UIKit
 import Capacitor
 import CoreLocation
 
@@ -22,8 +23,27 @@ public class LocationTrackingPlugin: CAPPlugin, CAPBridgedPlugin, CLLocationMana
         CAPPluginMethod(name: "requestBackgroundPermission", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "checkBackgroundPermission", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "startTracking", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "stopTracking", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "stopTracking", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "openNotificationSettings", returnType: CAPPluginReturnPromise)
     ]
+
+    /// Abre os Ajustes do app (no iOS 16+, direto em Notificações) para a
+    /// pessoa ligar a permissão que negou antes. O iOS não repete o pedido.
+    @objc func openNotificationSettings(_ call: CAPPluginCall) {
+        DispatchQueue.main.async {
+            var target = UIApplication.openSettingsURLString
+            if #available(iOS 16.0, *) {
+                target = UIApplication.openNotificationSettingsURLString
+            }
+            guard let url = URL(string: target) else {
+                call.reject("Não foi possível abrir os Ajustes.")
+                return
+            }
+            UIApplication.shared.open(url, options: [:]) { opened in
+                opened ? call.resolve() : call.reject("Não foi possível abrir os Ajustes.")
+            }
+        }
+    }
 
     private let locationManager = CLLocationManager()
     private var minIntervalMs: Double = 5000
