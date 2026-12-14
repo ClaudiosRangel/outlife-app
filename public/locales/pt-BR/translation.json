@@ -1,7 +1,7 @@
 {
   "brand": {
     "name": "OutVitar",
-    "slogan": "VIVER É DIFERENTE DE ESTAR VIVO",
+    "slogan": "O QUE VOCÊ VIVEU NINGUÉM ROUBA",
     "ecosystem": "OutVitar · ecossistema"
   },
   "nav": {
@@ -138,7 +138,7 @@
     "goodEveningName": "Boa noite, {{name}}",
     "noDestinationsForCategory": "Nenhum destino nessa categoria ainda.",
     "heroTitle": "A vida não é\nsó trilhar.",
-    "heroSubtitle": "Viver é diferente de estar vivo. Encontre seu próximo destino.",
+    "heroSubtitle": "O que você viveu ninguém rouba. Encontre seu próximo destino.",
     "searchPlaceholder": "Buscar trilhas, parceiros, destinos…",
     "categoriesTitle": "Explore por categoria",
     "popularDestinations": "Destinos populares",
@@ -147,7 +147,7 @@
     "market": "Mercado",
     "rankingTitle": "Ranking & Estatísticas",
     "rankingSubtitle": "Veja sua posição por modalidade e período",
-    "slogan": "“A vida não é só trilhar.\nViver é diferente\nde estar vivo.”",
+    "slogan": "“A vida não é só trilhar.\nO que você viveu\nninguém rouba.”",
     "stats": {
       "destinations": "destinos",
       "partners": "parceiros",

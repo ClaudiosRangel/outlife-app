@@ -27,10 +27,10 @@ describe("i18n — rebranding OutVitar (Property 1)", () => {
 
   it("o slogan oficial está definido em ambos os idiomas", () => {
     expect((ptBR as { brand: { slogan: string } }).brand.slogan).toBe(
-      "VIVER É DIFERENTE DE ESTAR VIVO",
+      "O QUE VOCÊ VIVEU NINGUÉM ROUBA",
     );
     expect((en as { brand: { slogan: string } }).brand.slogan).toBe(
-      "VIVER É DIFERENTE DE ESTAR VIVO",
+      "O QUE VOCÊ VIVEU NINGUÉM ROUBA",
     );
   });
 

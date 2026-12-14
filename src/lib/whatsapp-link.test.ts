@@ -96,7 +96,7 @@ describe("buildAppInviteMessage", () => {
       appUrl: "https://x.com/cadastro",
     });
     expect(m).toContain("Rafa");
-    expect(m).toContain("VIVER É DIFERENTE DE ESTAR VIVO");
+    expect(m).toContain("O QUE VOCÊ VIVEU NINGUÉM ROUBA");
     expect(m).toContain("https://x.com/cadastro?ref=ABC123");
     expect(m).toContain("ABC123");
   });

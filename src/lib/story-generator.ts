@@ -25,6 +25,9 @@ export type StoryInput = {
 
 const W = 1080;
 const H = 1920;
+// Marca abaixo da faixa do Instagram/WhatsApp (barra de progresso + foto e
+// nome de quem postou ocupam ~ os 250 px do topo do story).
+const BRAND_Y = 330;
 const QUALITY = 0.92;
 const ACCENT = "#f97316"; // laranja TrivLock
 const TEXT = "#f8fafc";
@@ -85,7 +88,7 @@ function drawRoute(ctx: CanvasRenderingContext2D, path: StoryLatLng[]) {
   const spanY = maxY - minY || 1e-9;
 
   // Área de desenho do trajeto (deixa espaço p/ métricas embaixo e marca no topo).
-  const boxX = 90, boxY = 300, boxW = W - 180, boxH = 900;
+  const boxX = 90, boxY = BRAND_Y + 110, boxW = W - 180, boxH = 1250 - (BRAND_Y + 110);
   const scale = Math.min(boxW / spanX, boxH / spanY);
   const drawW = spanX * scale;
   const drawH = spanY * scale;
@@ -134,15 +137,15 @@ function drawBrand(ctx: CanvasRenderingContext2D, activityName?: string | null) 
   ctx.textAlign = "left";
   ctx.fillStyle = TEXT;
   ctx.font = "800 60px sans-serif";
-  ctx.fillText("OUTVITAR", 90, 170);
+  ctx.fillText("OUTVITAR", 90, BRAND_Y);
   ctx.font = "600 34px sans-serif";
   ctx.fillStyle = "rgba(248,250,252,0.8)";
-  ctx.fillText("VIVER É DIFERENTE DE ESTAR VIVO", 90, 220);
+  ctx.fillText("O QUE VOCÊ VIVEU NINGUÉM ROUBA", 90, BRAND_Y + 50);
   if (activityName) {
     ctx.textAlign = "right";
     ctx.fillStyle = ACCENT;
     ctx.font = "700 40px sans-serif";
-    ctx.fillText(activityName.toUpperCase(), W - 90, 170);
+    ctx.fillText(activityName.toUpperCase(), W - 90, BRAND_Y);
   }
   ctx.restore();
 }

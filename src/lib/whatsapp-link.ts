@@ -113,7 +113,7 @@ export function buildAppInviteMessage(input: AppInviteInput): string {
     );
   }
   lines.push("");
-  lines.push("*VIVER É DIFERENTE DE ESTAR VIVO.* 🌄");
+  lines.push("*O QUE VOCÊ VIVEU NINGUÉM ROUBA.* 🌄");
   lines.push("Trilhas, pedais, comunidade e desafios num só app.");
   lines.push("");
   lines.push("👇 Baixe e cadastre-se pelo meu link:");

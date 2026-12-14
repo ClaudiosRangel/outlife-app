@@ -25,7 +25,7 @@ export const Route = createFileRoute("/admin/conteudo")({
 });
 
 // Default de fábrica (mostrado como referência e usado no botão "Restaurar").
-const DEFAULT_SLOGAN = "“A vida não é só trilhar.\nViver é diferente\nde estar vivo.”";
+const DEFAULT_SLOGAN = "“A vida não é só trilhar.\nO que você viveu\nninguém rouba.”";
 const DEFAULT_ECOSYSTEM = "OutVitar · ecossistema";
 
 function AdminContent() {
