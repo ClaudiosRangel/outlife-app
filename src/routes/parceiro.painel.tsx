@@ -52,7 +52,11 @@ import {
   fetchPartnerLeads,
   countMyPartnerFavorites,
   fetchReviewsByPartner,
+  uploadAvatarImage,
+  type Partner,
 } from "@/lib/api";
+import { FeedPartnerCard } from "@/components/community/FeedPromoCards";
+import { parseTags, partnerChecklist, partnerProfileScore } from "@/lib/partner-profile-score";
 import { supabase } from "@/integrations/supabase/client";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -156,7 +160,12 @@ function PartnerPanel() {
   const [desc, setDesc] = useState("");
   const [cat, setCat] = useState("Guias");
   const [phone, setPhone] = useState("");
+  const [location, setLocation] = useState("");
+  const [price, setPrice] = useState("");
+  const [website, setWebsite] = useState("");
+  const [tagsText, setTagsText] = useState("");
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const avatarInputRef = useRef<HTMLInputElement>(null);
 
   // Controle de expandir/recolher das listas longas (padrão "preview + ver
   // todos"): por padrão mostra só os primeiros PREVIEW_COUNT itens.
@@ -176,6 +185,10 @@ function PartnerPanel() {
       setName(profile.full_name ?? "");
       setDesc(profile.description ?? "");
       setCat(profile.category ?? "Guias");
+      setLocation(profile.location ?? "");
+      setPrice(profile.price && profile.price !== "Sob consulta" ? profile.price : "");
+      setWebsite(profile.website ?? "");
+      setTagsText(Array.isArray(profile.tags) ? profile.tags.join(", ") : "");
     }
   }, [profile]);
 
@@ -193,7 +206,16 @@ function PartnerPanel() {
 
   const saveMutation = useMutation({
     mutationFn: async () => {
-      await updateMyProfile({ full_name: name, description: desc, category: cat });
+      if (!name.trim()) throw new Error("Informe o nome do seu negócio.");
+      await updateMyProfile({
+        full_name: name.trim(),
+        description: desc.trim(),
+        category: cat,
+        location: location.trim() || null,
+        price: price.trim() || null,
+        website: website.trim() || null,
+        tags: parseTags(tagsText),
+      } as never);
       if (user) {
         await supabase
           .from("profile_contacts")
@@ -203,6 +225,8 @@ function PartnerPanel() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["my-profile", user?.id] });
       queryClient.invalidateQueries({ queryKey: ["my-contact", user?.id] });
+      queryClient.invalidateQueries({ queryKey: ["feed-partners"] });
+      queryClient.invalidateQueries({ queryKey: ["partners"] });
       setEditOpen(false);
       toast.success(t("panel.saved"));
     },
@@ -220,6 +244,51 @@ function PartnerPanel() {
     },
     onError: (e: Error) => toast.error(e.message),
   });
+
+  const avatarMutation = useMutation({
+    mutationFn: async (file: File) => {
+      const url = await uploadAvatarImage(file);
+      await updateMyProfile({ avatar_url: url });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["my-profile", user?.id] });
+      toast.success("Logo atualizada!");
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  // Prévia "como você aparece na comunidade" e nota de perfil completo.
+  const previewPartner: Partner = {
+    id: user?.id ?? "preview",
+    name: name || profile?.full_name || "Seu negócio",
+    category: cat,
+    subcategory: cat,
+    img: resolveAsset(profile?.avatar_url, avatarFallback),
+    rating: Number(profile?.rating ?? 0),
+    reviews: Number(profile?.reviews_count ?? 0),
+    verified: Boolean(profile?.is_verified),
+    location,
+    description: desc,
+    tags: parseTags(tagsText),
+    price: price.trim() || "Sob consulta",
+    gallery: gallery.map((u) => resolveAsset(u, avatarFallback)),
+    available: true,
+    coords: null,
+  };
+  const profileInput = {
+    avatarUrl: profile?.avatar_url,
+    name: profile?.full_name,
+    description: profile?.description,
+    category: profile?.category,
+    location: profile?.location,
+    tags: Array.isArray(profile?.tags) ? profile?.tags : [],
+    price: profile?.price,
+    phone: phoneData,
+    website: profile?.website,
+    galleryCount: gallery.length,
+  };
+  const profileScore = partnerProfileScore(profileInput);
+  const missingItems = partnerChecklist(profileInput).filter((i) => !i.done);
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const f = e.target.files?.[0];
@@ -328,6 +397,34 @@ function PartnerPanel() {
           </>
         )}
       </div>
+
+      {/* Força do perfil: perfil completo aparece melhor no feed da comunidade. */}
+      {!profileLoading && (
+        <button
+          type="button"
+          onClick={() => setEditOpen(true)}
+          className="mx-5 mt-4 block w-[calc(100%-2.5rem)] rounded-2xl border border-[#f97316]/30 bg-[#f97316]/5 p-4 text-left"
+        >
+          <div className="flex items-center justify-between">
+            <span className="text-sm font-semibold">
+              {profileScore >= 100 ? "🏆 Vitrine completa!" : "Sua vitrine na comunidade"}
+            </span>
+            <span className="font-display text-lg font-semibold text-[#f97316]">{profileScore}%</span>
+          </div>
+          <Progress value={profileScore} className="mt-2 h-2" />
+          {missingItems.length > 0 ? (
+            <div className="mt-2 text-xs text-muted-foreground">
+              Falta: {missingItems.slice(0, 3).map((i) => i.label.toLowerCase()).join(", ")}
+              {missingItems.length > 3 ? ` e mais ${missingItems.length - 3}` : ""}.{" "}
+              <span className="font-semibold text-[#f97316]">Completar →</span>
+            </div>
+          ) : (
+            <div className="mt-2 text-xs text-muted-foreground">
+              Seu perfil está em rodízio no feed entre as atividades da comunidade. Toque para ver a prévia.
+            </div>
+          )}
+        </button>
+      )}
 
       <div className="mt-5 px-5 grid grid-cols-2 gap-3">
         {metricsLoading ? (
@@ -658,33 +755,115 @@ function PartnerPanel() {
       </section>
 
       <Sheet open={editOpen} onOpenChange={setEditOpen}>
-        <SheetContent side="bottom" className="rounded-t-3xl">
+        <SheetContent side="bottom" className="rounded-t-3xl max-h-[92vh] overflow-y-auto">
           <SheetHeader>
-            <SheetTitle className="font-display">{t("panel.editTitle")}</SheetTitle>
+            <SheetTitle className="font-display">Sua vitrine na comunidade</SheetTitle>
           </SheetHeader>
+          <p className="mt-1 text-xs text-muted-foreground">
+            Seu perfil aparece no feed entre as atividades da galera. Quanto mais completo, mais gente chega até você.
+          </p>
           <div className="space-y-4 py-4">
-            <div className="space-y-1.5">
-              <Label htmlFor="p-name">{t("panel.name")}</Label>
-              <Input id="p-name" value={name} onChange={(e) => setName(e.target.value)} />
+            {/* Logo */}
+            <div className="flex items-center gap-3">
+              <img
+                src={resolveAsset(profile?.avatar_url, avatarFallback)}
+                alt=""
+                className="h-16 w-16 rounded-2xl border border-border object-cover"
+              />
+              <div>
+                <button
+                  type="button"
+                  onClick={() => avatarInputRef.current?.click()}
+                  disabled={avatarMutation.isPending}
+                  className="rounded-full border border-border bg-card px-4 py-2 text-xs font-semibold"
+                >
+                  {avatarMutation.isPending ? "Enviando..." : "Trocar logo / foto"}
+                </button>
+                <div className="mt-1 text-[11px] text-muted-foreground">Quadrada, de preferência com fundo.</div>
+              </div>
+              <input
+                ref={avatarInputRef}
+                type="file"
+                accept="image/*"
+                className="hidden"
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  if (f) avatarMutation.mutate(f);
+                  e.target.value = "";
+                }}
+              />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="p-desc">{t("panel.description")}</Label>
-              <Textarea id="p-desc" value={desc} onChange={(e) => setDesc(e.target.value)} rows={3} />
+              <Label htmlFor="p-name">Nome do negócio</Label>
+              <Input id="p-name" value={name} maxLength={60} onChange={(e) => setName(e.target.value)} placeholder="Ex.: Café na Trilha Ecoturismo" />
             </div>
             <div className="space-y-1.5">
               <Label>{t("panel.category")}</Label>
-              <Select value={cat} onValueChange={setCat}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  {["Guias", "Agências", "Hotéis e Pousadas", "Restaurantes", "Fotógrafos", "Equipamentos", "Experiências", "Lifestyle Outdoor"].map((c) => (
-                    <SelectItem key={c} value={c}>{c}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <div className="flex flex-wrap gap-2">
+                {["Guias", "Agências", "Hotéis e Pousadas", "Restaurantes", "Fotógrafos", "Equipamentos", "Experiências", "Lifestyle Outdoor"].map((c) => (
+                  <button
+                    key={c}
+                    type="button"
+                    onClick={() => setCat(c)}
+                    className={`rounded-full border px-3 py-1.5 text-xs ${cat === c ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card"}`}
+                  >
+                    {c}
+                  </button>
+                ))}
+              </div>
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="p-phone">{t("compliance.phone")}</Label>
-              <Input id="p-phone" value={phone} onChange={(e) => setPhone(e.target.value)} />
+              <Label htmlFor="p-loc">Cidade onde atende</Label>
+              <Input id="p-loc" value={location} maxLength={80} onChange={(e) => setLocation(e.target.value)} placeholder="Ex.: Alto Caparaó, MG" />
+            </div>
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between">
+                <Label htmlFor="p-desc">O que você oferece</Label>
+                <span className={`text-[11px] ${desc.trim().length >= 60 ? "text-green-600" : "text-muted-foreground"}`}>
+                  {desc.trim().length}/500
+                </span>
+              </div>
+              <Textarea
+                id="p-desc"
+                value={desc}
+                maxLength={500}
+                onChange={(e) => setDesc(e.target.value)}
+                rows={4}
+                placeholder="Conte o que torna sua experiência especial: roteiros, o que está incluso, diferenciais..."
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="p-tags">Especialidades</Label>
+              <Input id="p-tags" value={tagsText} onChange={(e) => setTagsText(e.target.value)} placeholder="Ex.: trilha, cachoeira, rapel" />
+              {parseTags(tagsText).length > 0 && (
+                <div className="flex flex-wrap gap-1.5">
+                  {parseTags(tagsText).map((tag) => (
+                    <span key={tag} className="rounded-full bg-primary/10 px-2.5 py-0.5 text-[11px] font-medium text-primary">{tag}</span>
+                  ))}
+                </div>
+              )}
+              <div className="text-[11px] text-muted-foreground">Separe por vírgula. Até 8.</div>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <Label htmlFor="p-price">Preço a partir de</Label>
+                <Input id="p-price" value={price} maxLength={30} onChange={(e) => setPrice(e.target.value)} placeholder="R$ 150" />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="p-phone">WhatsApp</Label>
+                <Input id="p-phone" inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="(32) 99999-9999" />
+              </div>
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="p-web">Instagram ou site</Label>
+              <Input id="p-web" value={website} maxLength={120} onChange={(e) => setWebsite(e.target.value)} placeholder="@seunegocio ou https://..." />
+            </div>
+
+            <div>
+              <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                Assim você aparece na comunidade
+              </div>
+              <FeedPartnerCard partner={previewPartner} preview />
             </div>
             <button
               onClick={() => saveMutation.mutate()}

@@ -1323,3 +1323,4 @@ alter table public.profile_contacts
 
 -- 73) 20261213100000_fotos-percurso-no-post.sql (fotos do percurso entram no post da comunidade; corrige atividades antigas) - PENDENTE
 -- 74) 20261214100000_bora-agora.sql (sinal 'Bora agora?' para amigos da cidade: activity_calls + respostas + RPCs, expira em 2h) - PENDENTE
+-- 75) 20261215100000_feedback-termometro.sql (opiniao com carinhas 1-5 + NPS 0-10 + gostou de + sugestao; pergunta automatica 1x) - PENDENTE

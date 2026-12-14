@@ -28,6 +28,7 @@ import {
   Menu as MenuIcon,
 } from "lucide-react";
 import { StatusBar } from "@/components/StatusBar";
+import { AppFeedbackSheet } from "@/components/AppFeedback";
 import { Stars } from "@/components/Stars";
 import { Textarea } from "@/components/ui/textarea";
 import avatar from "@/assets/avatar-default.svg";
@@ -57,14 +58,14 @@ import {
   fetchUserLevelStats,
   isCurrentUserAdmin,
   countPendingApprovals,
-  submitUserFeedback,
+
   fetchUnreadMessagesCount,
   fetchMySegments,
 } from "@/lib/api";
 import { classifyLevel, levelProgress, type UserLevel } from "@/lib/user-level";
 import { ReferralCard } from "@/components/ReferralCard";
 import type { ActivityType } from "@/lib/activity-metrics";
-import { Activity as ActivityIcon, ArrowLeft as MenuBackIcon, Clock, Route as RouteIcon, UserPen } from "lucide-react";
+import { LifeBuoy, Activity as ActivityIcon, ArrowLeft as MenuBackIcon, Clock, Route as RouteIcon, UserPen } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ChecklistCreateDialog } from "@/components/ChecklistCreateDialog";
@@ -119,8 +120,6 @@ function Profile() {
   useEffect(() => {
     if (user) setGuideHidden(isOnboardingHidden(user.id));
   }, [user]);
-  const [feedbackMsg, setFeedbackMsg] = useState("");
-  const [feedbackRating, setFeedbackRating] = useState(0);
 
   // Verifica se há atividade em andamento para alterar o CTA
   useEffect(() => {
@@ -224,17 +223,6 @@ function Profile() {
       qc.invalidateQueries({ queryKey: ["user-activities", user?.id] });
       qc.invalidateQueries({ queryKey: ["user-trails", user?.id] });
     },
-  });
-
-  const feedbackMutation = useMutation({
-    mutationFn: () => submitUserFeedback({ message: feedbackMsg, rating: feedbackRating || null }),
-    onSuccess: () => {
-      toast.success(t("feedback.sent"));
-      setFeedbackOpen(false);
-      setFeedbackMsg("");
-      setFeedbackRating(0);
-    },
-    onError: (e: Error) => toast.error(e.message),
   });
 
   // Bug corrigido (Requirement 12.3): os botões "Seguidores"/"Seguindo"
@@ -819,6 +807,18 @@ function Profile() {
           </div>
           <span className="text-xs text-primary font-medium">{t("common.open")}</span>
         </button>
+        <Link
+          to="/ajuda"
+          className="flex w-full items-center justify-between rounded-2xl bg-card p-3 shadow-card"
+        >
+          <div className="flex items-center gap-3">
+            <span className="grid h-9 w-9 place-items-center rounded-xl bg-primary/15 text-primary">
+              <LifeBuoy size={16} />
+            </span>
+            <span className="text-sm font-semibold">Me ajude — passo a passo</span>
+          </div>
+          <span className="text-xs text-primary font-medium">{t("common.open")}</span>
+        </Link>
       </div>
 
               </AccordionContent>
@@ -957,54 +957,8 @@ function Profile() {
         </SheetContent>
       </Sheet>
 
-      {/* Dê sua opinião */}
-      <Sheet open={feedbackOpen} onOpenChange={setFeedbackOpen}>
-        <SheetContent side="bottom" className="rounded-t-3xl">
-          <SheetHeader>
-            <SheetTitle className="font-display">{t("feedback.title")}</SheetTitle>
-          </SheetHeader>
-          <div className="space-y-4 py-4">
-            <p className="text-sm text-muted-foreground">{t("feedback.description")}</p>
-            <div>
-              <div className="mb-1.5 text-xs font-medium text-muted-foreground">{t("feedback.ratingLabel")}</div>
-              <div className="flex items-center gap-1.5">
-                {[1, 2, 3, 4, 5].map((n) => (
-                  <button
-                    key={n}
-                    type="button"
-                    onClick={() => setFeedbackRating(n)}
-                    aria-label={`${n}`}
-                  >
-                    <Star
-                      size={28}
-                      className={n <= feedbackRating ? "fill-[var(--sun)] text-[var(--sun)]" : "text-muted-foreground"}
-                    />
-                  </button>
-                ))}
-              </div>
-            </div>
-            <Textarea
-              value={feedbackMsg}
-              onChange={(e) => setFeedbackMsg(e.target.value)}
-              rows={4}
-              placeholder={t("feedback.placeholder")}
-            />
-            <button
-              onClick={() => {
-                if (!feedbackMsg.trim()) {
-                  toast.error(t("feedback.errorEmpty"));
-                  return;
-                }
-                feedbackMutation.mutate();
-              }}
-              disabled={feedbackMutation.isPending}
-              className="w-full rounded-xl bg-primary py-3.5 text-sm font-semibold text-primary-foreground shadow-card disabled:opacity-60"
-            >
-              {feedbackMutation.isPending ? t("common.loading") : t("feedback.send")}
-            </button>
-          </div>
-        </SheetContent>
-      </Sheet>
+      {/* Dê sua opinião (mesmo termômetro da pergunta automática). */}
+      <AppFeedbackSheet open={feedbackOpen} onOpenChange={setFeedbackOpen} source="manual" />
     </div>
   );
 }

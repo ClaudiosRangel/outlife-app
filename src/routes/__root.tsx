@@ -11,6 +11,7 @@ import { Capacitor } from "@capacitor/core";
 import { App } from "@capacitor/app";
 import { AuthProvider, useAuth } from "@/hooks/use-auth";
 import { AuthGate } from "@/components/AuthGate";
+import { FeedbackPrompt } from "@/components/AppFeedback";
 import { supabase } from "@/integrations/supabase/client";
 import { onForegroundPush, registerPushNotificationTapNavigation } from "@/lib/push-registration";
 import { useLocalPushNotifications } from "@/hooks/use-local-push";
@@ -490,6 +491,8 @@ function RootComponent() {
             conta-privacidade-termos). Bloqueia o app até o aceite da versão
             vigente; isento em rotas públicas (/termos, /privacidade, login). */}
         <LegalGate />
+        {/* Pergunta de opinião (1 vez): depois da 1ª atividade ou no 2º acesso. */}
+        <FeedbackPrompt />
         <Toaster position="top-center" richColors />
         {/**
          * Vercel Analytics (Requirement 9.2). O componente <Analytics />

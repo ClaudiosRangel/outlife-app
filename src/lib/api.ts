@@ -3359,19 +3359,54 @@ export type UserFeedback = {
   full_name: string | null;
   avatar_url: string | null;
   rating: number | null;
-  message: string;
+  nps?: number | null;
+  liked?: string[] | null;
+  message: string | null;
+  suggestion?: string | null;
+  source?: string | null;
   created_at: string;
 };
 
-export async function submitUserFeedback(input: { message: string; rating?: number | null }): Promise<void> {
-  const { data: userData } = await supabase.auth.getUser();
-  if (!userData.user) throw new Error("Você precisa estar logado para enviar sua opinião.");
-  const { error } = await supabase.from("user_feedback" as never).insert({
-    author_id: userData.user.id,
-    message: input.message.trim(),
+export async function submitUserFeedback(input: {
+  message?: string;
+  rating?: number | null;
+  nps?: number | null;
+  liked?: string[];
+  suggestion?: string;
+  source?: "prompt" | "manual";
+}): Promise<void> {
+  const { data: sessionData } = await supabase.auth.getSession();
+  const uid = sessionData.session?.user.id;
+  if (!uid) throw new Error("Você precisa estar logado para enviar sua opinião.");
+  const message = input.message?.trim() || null;
+  const suggestion = input.suggestion?.trim() || null;
+  const extended = {
+    author_id: uid,
+    message,
+    rating: input.rating ?? null,
+    nps: input.nps ?? null,
+    liked: input.liked ?? [],
+    suggestion,
+    source: input.source ?? "manual",
+  };
+  const { error } = await supabase.from("user_feedback" as never).insert(extended as never);
+  if (!error) return;
+  // Banco ainda sem as colunas novas (migration feedback-termometro): grava no
+  // formato antigo, juntando tudo no texto, para a opinião não se perder.
+  const legacyText = [
+    message,
+    suggestion && `Sugestão: ${suggestion}`,
+    input.nps != null && `Recomendaria (0-10): ${input.nps}`,
+    input.liked?.length ? `Gostou de: ${input.liked.join(", ")}` : null,
+  ]
+    .filter(Boolean)
+    .join("\n");
+  const { error: legacyError } = await supabase.from("user_feedback" as never).insert({
+    author_id: uid,
+    message: legacyText || "(sem comentário)",
     rating: input.rating ?? null,
   } as never);
-  if (error) throw error;
+  if (legacyError) throw legacyError;
 }
 
 export async function fetchAdminFeedback(limit = 100): Promise<UserFeedback[]> {

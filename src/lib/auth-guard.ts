@@ -12,6 +12,7 @@ const PUBLIC_PATHS = [
   "/email-confirmado",
   "/termos",
   "/privacidade",
+  "/ajuda",
 ];
 
 /** Prefixos públicos: prévia de atividade compartilhada por link (/a/<id>). */

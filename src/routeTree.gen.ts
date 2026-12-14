@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AjudaRouteImport } from './routes/ajuda'
 import { Route as AmigosRouteImport } from './routes/amigos'
 import { Route as BuscaRouteImport } from './routes/busca'
 import { Route as CadastroRouteImport } from './routes/cadastro'
@@ -79,6 +80,11 @@ import { Route as SegmentoIrSegmentIdRouteImport } from './routes/segmento.ir.$s
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AjudaRoute = AjudaRouteImport.update({
+  id: '/ajuda',
+  path: '/ajuda',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AmigosRoute = AmigosRouteImport.update({
@@ -410,6 +416,7 @@ const SegmentoIrSegmentIdRoute = SegmentoIrSegmentIdRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/ajuda': typeof AjudaRoute
   '/amigos': typeof AmigosRoute
   '/busca': typeof BuscaRoute
   '/cadastro': typeof CadastroRoute
@@ -478,6 +485,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/ajuda': typeof AjudaRoute
   '/amigos': typeof AmigosRoute
   '/busca': typeof BuscaRoute
   '/cadastro': typeof CadastroRoute
@@ -547,6 +555,7 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/ajuda': typeof AjudaRoute
   '/amigos': typeof AmigosRoute
   '/busca': typeof BuscaRoute
   '/cadastro': typeof CadastroRoute
@@ -617,6 +626,7 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/ajuda'
     | '/amigos'
     | '/busca'
     | '/cadastro'
@@ -685,6 +695,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/ajuda'
     | '/amigos'
     | '/busca'
     | '/cadastro'
@@ -753,6 +764,7 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/'
+    | '/ajuda'
     | '/amigos'
     | '/busca'
     | '/cadastro'
@@ -822,6 +834,7 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AjudaRoute: typeof AjudaRoute
   AmigosRoute: typeof AmigosRoute
   BuscaRoute: typeof BuscaRoute
   CadastroRoute: typeof CadastroRoute
@@ -895,6 +908,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/ajuda': {
+      id: '/ajuda'
+      path: '/ajuda'
+      fullPath: '/ajuda'
+      preLoaderRoute: typeof AjudaRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/amigos': {
@@ -1368,6 +1388,7 @@ const EventosRouteWithChildren =
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AjudaRoute: AjudaRoute,
   AmigosRoute: AmigosRoute,
   BuscaRoute: BuscaRoute,
   CadastroRoute: CadastroRoute,

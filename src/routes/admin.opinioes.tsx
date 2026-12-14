@@ -2,7 +2,8 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { ArrowLeft, ShieldAlert, Star, MessageSquare } from "lucide-react";
+import { ArrowLeft, ShieldAlert, MessageSquare } from "lucide-react";
+import { CSAT_OPTIONS, csatLabel, npsGroup, npsScore } from "@/lib/app-feedback";
 import { StatusBar } from "@/components/StatusBar";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/hooks/use-auth";
@@ -94,6 +95,37 @@ function AdminFeedback() {
         <p className="mt-1 text-sm text-white/80">{t("adminFeedback.subtitle")}</p>
       </div>
 
+      {!isLoading && items.length > 0 && (() => {
+        const ratings = items.map((f) => f.rating).filter((r): r is number => typeof r === "number");
+        const avg = ratings.length ? ratings.reduce((a, b) => a + b, 0) / ratings.length : null;
+        const nps = npsScore(items.map((f) => f.nps));
+        const npsCount = items.filter((f) => typeof f.nps === "number").length;
+        return (
+          <section className="px-5 mt-4 grid grid-cols-3 gap-2">
+            <div className="rounded-2xl bg-card p-3 text-center shadow-card">
+              <div className="text-[10px] font-medium uppercase text-muted-foreground">Opiniões</div>
+              <div className="mt-1 font-display text-2xl font-semibold">{items.length}</div>
+            </div>
+            <div className="rounded-2xl bg-card p-3 text-center shadow-card">
+              <div className="text-[10px] font-medium uppercase text-muted-foreground">Satisfação</div>
+              <div className="mt-1 font-display text-2xl font-semibold">{avg != null ? avg.toFixed(1) : "—"}</div>
+              <div className="text-[10px] text-muted-foreground">de 5 · {ratings.length} notas</div>
+            </div>
+            <div className="rounded-2xl bg-card p-3 text-center shadow-card">
+              <div className="text-[10px] font-medium uppercase text-muted-foreground">NPS</div>
+              <div
+                className={`mt-1 font-display text-2xl font-semibold ${
+                  nps == null ? "" : nps >= 50 ? "text-green-600" : nps >= 0 ? "text-amber-600" : "text-red-600"
+                }`}
+              >
+                {nps != null ? nps : "—"}
+              </div>
+              <div className="text-[10px] text-muted-foreground">{npsCount} respostas</div>
+            </div>
+          </section>
+        );
+      })()}
+
       <section className="px-5 mt-4 space-y-2">
         {isLoading ? (
           [0, 1, 2].map((i) => <Skeleton key={i} className="h-20 w-full rounded-2xl" />)
@@ -119,15 +151,42 @@ function AdminFeedback() {
                 </div>
                 {f.rating != null && (
                   <div className="flex items-center gap-1 rounded-full bg-[var(--sun)]/10 px-2 py-0.5">
-                    <Star size={10} className="fill-[var(--sun)] text-[var(--sun)]" />
-                    <span className="text-[11px] font-medium">{f.rating}</span>
+                    <span className="text-sm leading-none">{CSAT_OPTIONS.find((o) => o.value === f.rating)?.emoji ?? "⭐"}</span>
+                    <span className="text-[11px] font-medium">{csatLabel(f.rating) ?? f.rating}</span>
                   </div>
                 )}
               </div>
-              <div className="mt-2 flex items-start gap-2">
-                <MessageSquare size={14} className="mt-0.5 shrink-0 text-muted-foreground" />
-                <p className="text-sm leading-relaxed text-foreground/90">{f.message}</p>
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {typeof f.nps === "number" && (
+                  <span
+                    className={`rounded-full px-2 py-0.5 text-[10px] font-semibold text-white ${
+                      npsGroup(f.nps) === "promotor" ? "bg-green-600" : npsGroup(f.nps) === "neutro" ? "bg-amber-500" : "bg-red-500"
+                    }`}
+                  >
+                    Recomendaria: {f.nps}/10
+                  </span>
+                )}
+                <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] font-medium text-muted-foreground">
+                  {f.source === "prompt" ? "Pergunta automática" : "Menu do perfil"}
+                </span>
+                {(f.liked ?? []).map((l) => (
+                  <span key={l} className="rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-medium text-primary">
+                    💚 {l}
+                  </span>
+                ))}
               </div>
+              {f.message && (
+                <div className="mt-2 flex items-start gap-2">
+                  <MessageSquare size={14} className="mt-0.5 shrink-0 text-muted-foreground" />
+                  <p className="text-sm leading-relaxed text-foreground/90">{f.message}</p>
+                </div>
+              )}
+              {f.suggestion && (
+                <div className="mt-2 rounded-xl bg-muted/60 p-2.5">
+                  <div className="text-[10px] font-semibold uppercase text-muted-foreground">Sugestão</div>
+                  <p className="mt-0.5 text-sm leading-relaxed">{f.suggestion}</p>
+                </div>
+              )}
             </div>
           ))
         )}

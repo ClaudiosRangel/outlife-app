@@ -2,7 +2,7 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { Bell, MapPin, Search, Sparkles, ArrowRight, Calendar, Users, Trophy, BarChart3, Plus } from "lucide-react";
+import { Bell, HelpCircle, MapPin, Search, Sparkles, ArrowRight, Calendar, Users, Trophy, BarChart3, Plus } from "lucide-react";
 import { BrandLogo } from "@/components/BrandLogo";
 import avatarFallback from "@/assets/avatar-default.svg";
 import { StatusBar } from "@/components/StatusBar";
@@ -126,6 +126,9 @@ function Home() {
           <div className="flex items-center gap-2">
             <Link to="/busca" aria-label={t("nav.search", "Buscar")} className="grid h-10 w-10 place-items-center rounded-full bg-white/15 text-white backdrop-blur-md">
               <Search size={18} />
+            </Link>
+            <Link to="/ajuda" aria-label="Me ajude" className="grid h-10 w-10 place-items-center rounded-full bg-white/15 text-white backdrop-blur-md">
+              <HelpCircle size={18} />
             </Link>
             {user && (
               <Link
