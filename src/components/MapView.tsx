@@ -53,6 +53,15 @@ const meIcon = L.divIcon({
   iconAnchor: [9, 9],
 });
 
+// "Bora agora?": pino laranja com megafone e anel pulsante.
+const callIcon = L.divIcon({
+  className: "outlife-call-marker",
+  html: '<div style="position:relative;width:44px;height:44px"><div style="position:absolute;inset:-8px;border-radius:9999px;border:3px solid #f97316;animation:ov-sos-ring 1.6s ease-out infinite"></div><div style="width:44px;height:44px;border-radius:9999px;background:#f97316;border:3px solid #fff;box-shadow:0 4px 12px rgba(249,115,22,.5);display:grid;place-items:center;font-size:22px">📣</div></div>',
+  iconSize: [44, 44],
+  iconAnchor: [22, 22],
+  popupAnchor: [0, -22],
+});
+
 function escapeHtml(str: string): string {
   return str.replace(/[&<>"']/g, (ch) => `&#${ch.charCodeAt(0)};`);
 }
@@ -147,7 +156,7 @@ export interface MapViewProps {
 
 export type ExtraMarker = {
   id: string;
-  kind: "friend" | "partner" | "event";
+  kind: "friend" | "partner" | "event" | "call";
   lat: number;
   lng: number;
   title: string;
@@ -430,7 +439,7 @@ export default function MapView({
           {extraMarkers
             .filter((m) => m.kind !== "friend" && Number.isFinite(m.lat) && Number.isFinite(m.lng))
             .map((m) => (
-              <Marker key={m.id} position={[m.lat, m.lng]} icon={defaultIcon}>
+              <Marker key={m.id} position={[m.lat, m.lng]} icon={m.kind === "call" ? callIcon : defaultIcon}>
                 <Popup>
                   <div className="text-xs">
                     <div className="font-semibold">{m.title}</div>

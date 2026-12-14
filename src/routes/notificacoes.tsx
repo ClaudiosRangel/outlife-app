@@ -1,4 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { boraModalidade } from "@/lib/bora-agora";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -449,6 +450,39 @@ function NotificationsScreen() {
             </div>
           </div>
           {!n.is_read && <span className="h-2 w-2 shrink-0 rounded-full bg-red-600" />}
+        </Link>
+      );
+    }
+    // "Bora agora?": convite de um amigo (ou "fulano topou" o meu convite).
+    if (n.type === "bora_agora" || n.type === "bora_agora_going") {
+      const payload = n.payload as { name?: string; activityType?: string; note?: string; placeName?: string };
+      const going = n.type === "bora_agora_going";
+      const mod = boraModalidade(payload.activityType ?? "");
+      return (
+        <Link
+          key={n.id}
+          to="/explorar"
+          hash="bora-calls"
+          className="flex items-center gap-3 rounded-2xl border-2 border-[#f97316]/50 bg-card p-3 shadow-card">
+          <div className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[#f97316] text-lg text-white">
+            {going ? "🙋" : "📣"}
+          </div>
+          <div className="min-w-0 flex-1">
+            <div className="text-sm font-semibold">
+              {going
+                ? `${payload.name || "Um amigo"} topou o seu convite de ${mod.label.toLowerCase()}!`
+                : `${payload.name || "Um amigo"} quer fazer ${mod.emoji} ${mod.label.toLowerCase()}. Bora?`}
+            </div>
+            {!going && (payload.placeName || payload.note) && (
+              <div className="line-clamp-2 text-xs text-muted-foreground">
+                {[payload.placeName && `📍 ${payload.placeName}`, payload.note].filter(Boolean).join(" · ")}
+              </div>
+            )}
+            <div className="mt-0.5 text-[11px] text-muted-foreground">
+              {new Date(n.created_at).toLocaleString("pt-BR")}
+            </div>
+          </div>
+          {!n.is_read && <span className="h-2 w-2 shrink-0 rounded-full bg-[#f97316]" />}
         </Link>
       );
     }

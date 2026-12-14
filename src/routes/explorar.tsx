@@ -35,6 +35,8 @@ import { ExploreSearch } from "@/components/explore/ExploreSearch";
 import { applyDestinationFilters, hasActiveFilters, EMPTY_FILTERS, type ExploreFilters as ExpFilters } from "@/lib/explore-filters";
 import { fetchSavedDestinations } from "@/lib/api";
 import trailFallbackImg from "@/assets/dest-trail.jpg";
+import { BoraAgoraSheet, BoraCallsList, useBoraCalls } from "@/components/BoraAgora";
+import { boraModalidade, boraQuando } from "@/lib/bora-agora";
 
 const ExploreFilters = lazy(() => import("@/components/explore/ExploreFilters"));
 
@@ -85,6 +87,9 @@ function Explore() {
   const { user } = useAuth();
   const navigate = useNavigate();
   const [mounted, setMounted] = useState(false);
+  // "Bora agora?": folha de criação do sinal + sinais ativos (pinos no mapa).
+  const [boraOpen, setBoraOpen] = useState(false);
+  const { data: boraCalls = [] } = useBoraCalls();
   // Ponto 1: acompanhamento ao vivo depende de internet. Detecta o estado de
   // conexão para avisar o usuário quando estiver offline (o "ao vivo" não
   // funciona sem rede — é uma função inerentemente online).
@@ -124,6 +129,14 @@ function Explore() {
     }, 400);
     return () => clearTimeout(id);
   }, [amigo]);
+  // Veio de uma notificação "Bora agora?": rola até os convites ativos.
+  useEffect(() => {
+    if (typeof window === "undefined" || window.location.hash !== "#bora-calls") return;
+    const id = setTimeout(() => {
+      document.getElementById("bora-calls")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }, 600);
+    return () => clearTimeout(id);
+  }, []);
   // Região selecionada na busca (fase 3): ao escolher uma cidade, o mapa e o
   // panorama passam a refletir aquela região.
   const [searchedRegion, setSearchedRegion] = useState<{ name: string; lat: number; lng: number } | null>(null);
@@ -319,8 +332,21 @@ function Explore() {
         title: e.title,
         href: `/eventos`,
       }));
-    return filterNearby([...friends, ...partnerMarkers, ...eventMarkers], mapCenter, { limit: 80 });
-  }, [liveFriends, partners, nearbyEvents, mapCenter]);
+    const callMarkers: NowMarker[] = boraCalls
+      .filter((c) => c.lat != null && c.lng != null)
+      .map((c) => {
+        const mod = boraModalidade(c.activity_type);
+        return {
+          id: `call:${c.id}`,
+          kind: "call" as const,
+          lat: c.lat!,
+          lng: c.lng!,
+          title: `📣 ${c.is_mine ? "Você" : (c.full_name ?? c.username ?? "Amigo")}: ${mod.label} ${boraQuando(c.starts_at)}`,
+          subtitle: c.place_name ?? c.note ?? undefined,
+        };
+      });
+    return [...callMarkers, ...filterNearby([...friends, ...partnerMarkers, ...eventMarkers], mapCenter, { limit: 80 })];
+  }, [liveFriends, partners, nearbyEvents, mapCenter, boraCalls]);
 
   // Panorama "agora na região": contadores + destaques (o que não cabe em pino).
   const panorama = useMemo(
@@ -551,12 +577,32 @@ function Explore() {
             setSelectedFriendId(null);
           }}
           onMarkerClick={(m) => {
+            if (m.kind === "call") {
+              document.getElementById("bora-calls")?.scrollIntoView({ behavior: "smooth", block: "center" });
+              return;
+            }
             if (m.href) navigate({ to: m.href });
           }}
         />
       ) : (
         <div className="mx-5 mb-3 h-72 rounded-3xl bg-gradient-sky shadow-card" />
       )}
+
+      {/* "Bora agora?": chama os amigos da cidade para uma atividade agora. */}
+      {user && (
+        <div className="mx-5 -mt-1 mb-3">
+          <button
+            type="button"
+            onClick={() => setBoraOpen(true)}
+            className="flex w-full items-center justify-center gap-2 rounded-2xl bg-[#f97316] px-4 py-3 text-sm font-bold text-white shadow-lg shadow-[#f97316]/30 transition-transform active:scale-95"
+          >
+            📣 {t("bora.button", "Bora agora? Chamar amigos")}
+          </button>
+        </div>
+      )}
+      <div id="bora-calls" className="scroll-mt-4">
+        <BoraCallsList className="pb-4" />
+      </div>
 
       {/* Lista de amigos em atividade ao vivo, logo abaixo do mapa (Req 3.1).
           `is_live` já é filtrado aqui; a exclusão do próprio usuário vem de
@@ -716,6 +762,14 @@ function Explore() {
         >
           <MapPin size={18} /> {t("explore.createRoute", { defaultValue: "Criar rota" })}
         </button>
+      )}
+
+      {boraOpen && (
+        <BoraAgoraSheet
+          open={boraOpen}
+          onOpenChange={setBoraOpen}
+          position={devicePos ? { lat: devicePos.lat, lng: devicePos.lng } : null}
+        />
       )}
 
       {/* Painel de filtros avançados (região/dificuldade/categoria/pet/pago/salvos). */}

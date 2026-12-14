@@ -126,6 +126,8 @@ function getNotificationContent(type: string): { title: string; body: string } {
     case "activity_completed": return { title: "OutVitar", body: "Um amigo concluiu uma atividade!" };
     case "partner_lead": return { title: "OutVitar", body: "Alguém demonstrou interesse no seu perfil!" };
     case "review_received": return { title: "OutVitar", body: "Você recebeu uma nova avaliação!" };
+    case "bora_agora": return { title: "📣 Bora agora?", body: "Um amigo quer fazer uma atividade agora. Você topa?" };
+    case "bora_agora_going": return { title: "📣 Bora agora", body: "Um amigo topou o seu convite! Toque para ver." };
     default: return { title: "OutVitar", body: "Você tem uma nova notificação" };
   }
 }

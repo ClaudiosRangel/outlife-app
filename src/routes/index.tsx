@@ -11,6 +11,7 @@ import { FriendSuggestionsCarousel } from "@/components/FriendSuggestionsCarouse
 import { CommunityFeed } from "@/routes/comunidade";
 import { HomeFriendsChallenge, HomeFriendsNow, HomeStartActivityCard, HomeWeek } from "@/components/home/HomeQuickSections";
 import { useAuth } from "@/hooks/use-auth";
+import { BoraCallsList } from "@/components/BoraAgora";
 import { playNotificationSound } from "@/lib/notification-sound";
 import { supabase } from "@/integrations/supabase/client";
 
@@ -163,6 +164,7 @@ function Home() {
 
       {/* Início = pessoas e atividades. Destinos, eventos e parceiros ficam no
           Explorar; ofertas ficam na Loja. */}
+      <BoraCallsList className="pt-4 pb-2" />
       <HomeStartActivityCard />
       <HomeFriendsNow />
       <HomeFriendsChallenge />

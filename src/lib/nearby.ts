@@ -2,7 +2,7 @@
 // explorar-redesign). Puro/testável. Usa Haversine para ordenar por distância.
 import { haversineMeters } from "@/lib/haversine";
 
-export type NowMarkerKind = "friend" | "partner" | "event";
+export type NowMarkerKind = "friend" | "partner" | "event" | "call";
 
 export type NowMarker = {
   id: string;
