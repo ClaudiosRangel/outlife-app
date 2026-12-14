@@ -628,7 +628,19 @@ function TrackActivityPage() {
           <span className="text-xs font-medium uppercase tracking-widest text-white/70">
             {t("activity.trackTitle")}
           </span>
-          {isTracking || isPaused ? <SosButton /> : <span className="w-9" />}
+          {isTracking || isPaused ? (
+            <SosButton />
+          ) : isIdle ? (
+            <Link
+              to="/atividade/importar"
+              aria-label="Importar do relógio"
+              className="grid h-9 w-9 place-items-center rounded-full bg-white/15 text-base backdrop-blur-md"
+            >
+              ⌚
+            </Link>
+          ) : (
+            <span className="w-9" />
+          )}
         </div>
       </div>
 

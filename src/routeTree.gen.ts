@@ -52,6 +52,7 @@ import { Route as AdminPublicarRouteImport } from './routes/admin.publicar'
 import { Route as AdminTrilhasRouteImport } from './routes/admin.trilhas'
 import { Route as ApiNotifyAdminsRouteImport } from './routes/api.notify-admins'
 import { Route as AtividadeActivityIdRouteImport } from './routes/atividade.$activityId'
+import { Route as AtividadeImportarRouteImport } from './routes/atividade.importar'
 import { Route as AtividadeRastrearRouteImport } from './routes/atividade.rastrear'
 import { Route as ChatUserIdRouteImport } from './routes/chat.$userId'
 import { Route as ChecklistChecklistIdRouteImport } from './routes/checklist.$checklistId'
@@ -292,6 +293,11 @@ const AtividadeActivityIdRoute = AtividadeActivityIdRouteImport.update({
   path: '/atividade/$activityId',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AtividadeImportarRoute = AtividadeImportarRouteImport.update({
+  id: '/atividade/importar',
+  path: '/atividade/importar',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AtividadeRastrearRoute = AtividadeRastrearRouteImport.update({
   id: '/atividade/rastrear',
   path: '/atividade/rastrear',
@@ -457,6 +463,7 @@ export interface FileRoutesByFullPath {
   '/admin/trilhas': typeof AdminTrilhasRoute
   '/api/notify-admins': typeof ApiNotifyAdminsRoute
   '/atividade/$activityId': typeof AtividadeActivityIdRoute
+  '/atividade/importar': typeof AtividadeImportarRoute
   '/atividade/rastrear': typeof AtividadeRastrearRoute
   '/chat/$userId': typeof ChatUserIdRoute
   '/checklist/$checklistId': typeof ChecklistChecklistIdRoute
@@ -526,6 +533,7 @@ export interface FileRoutesByTo {
   '/admin/trilhas': typeof AdminTrilhasRoute
   '/api/notify-admins': typeof ApiNotifyAdminsRoute
   '/atividade/$activityId': typeof AtividadeActivityIdRoute
+  '/atividade/importar': typeof AtividadeImportarRoute
   '/atividade/rastrear': typeof AtividadeRastrearRoute
   '/chat/$userId': typeof ChatUserIdRoute
   '/checklist/$checklistId': typeof ChecklistChecklistIdRoute
@@ -596,6 +604,7 @@ export interface FileRoutesById {
   '/admin/trilhas': typeof AdminTrilhasRoute
   '/api/notify-admins': typeof ApiNotifyAdminsRoute
   '/atividade/$activityId': typeof AtividadeActivityIdRoute
+  '/atividade/importar': typeof AtividadeImportarRoute
   '/atividade/rastrear': typeof AtividadeRastrearRoute
   '/chat/$userId': typeof ChatUserIdRoute
   '/checklist/$checklistId': typeof ChecklistChecklistIdRoute
@@ -667,6 +676,7 @@ export interface FileRouteTypes {
     | '/admin/trilhas'
     | '/api/notify-admins'
     | '/atividade/$activityId'
+    | '/atividade/importar'
     | '/atividade/rastrear'
     | '/chat/$userId'
     | '/checklist/$checklistId'
@@ -736,6 +746,7 @@ export interface FileRouteTypes {
     | '/admin/trilhas'
     | '/api/notify-admins'
     | '/atividade/$activityId'
+    | '/atividade/importar'
     | '/atividade/rastrear'
     | '/chat/$userId'
     | '/checklist/$checklistId'
@@ -805,6 +816,7 @@ export interface FileRouteTypes {
     | '/admin/trilhas'
     | '/api/notify-admins'
     | '/atividade/$activityId'
+    | '/atividade/importar'
     | '/atividade/rastrear'
     | '/chat/$userId'
     | '/checklist/$checklistId'
@@ -875,6 +887,7 @@ export interface RootRouteChildren {
   AdminTrilhasRoute: typeof AdminTrilhasRoute
   ApiNotifyAdminsRoute: typeof ApiNotifyAdminsRoute
   AtividadeActivityIdRoute: typeof AtividadeActivityIdRoute
+  AtividadeImportarRoute: typeof AtividadeImportarRoute
   AtividadeRastrearRoute: typeof AtividadeRastrearRoute
   ChatUserIdRoute: typeof ChatUserIdRoute
   ChecklistChecklistIdRoute: typeof ChecklistChecklistIdRoute
@@ -1204,6 +1217,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AtividadeActivityIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/atividade/importar': {
+      id: '/atividade/importar'
+      path: '/atividade/importar'
+      fullPath: '/atividade/importar'
+      preLoaderRoute: typeof AtividadeImportarRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/atividade/rastrear': {
       id: '/atividade/rastrear'
       path: '/atividade/rastrear'
@@ -1429,6 +1449,7 @@ const rootRouteChildren: RootRouteChildren = {
   AdminTrilhasRoute: AdminTrilhasRoute,
   ApiNotifyAdminsRoute: ApiNotifyAdminsRoute,
   AtividadeActivityIdRoute: AtividadeActivityIdRoute,
+  AtividadeImportarRoute: AtividadeImportarRoute,
   AtividadeRastrearRoute: AtividadeRastrearRoute,
   ChatUserIdRoute: ChatUserIdRoute,
   ChecklistChecklistIdRoute: ChecklistChecklistIdRoute,

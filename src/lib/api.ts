@@ -1117,6 +1117,65 @@ export async function finishActivity(
   return data as unknown as UserActivity;
 }
 
+/**
+ * Salva uma atividade importada de arquivo do relógio (.FIT/.GPX/.TCX), com
+ * o horário REAL do treino. Recusa duplicada (mesmo início ± 2 min).
+ */
+export async function importActivityFromFile(input: {
+  activityType: string;
+  description?: string | null;
+  points: { lat: number; lng: number; ts: number }[];
+  route: GeoJSON.LineString;
+  startTime: number;
+  endTime: number;
+  distanceMeters: number;
+  movingSeconds: number;
+  elapsedSeconds: number;
+  elevationGain: number;
+  mapSnapshotUrl?: string | null;
+}): Promise<UserActivity> {
+  const { data: sessionData } = await supabase.auth.getSession();
+  const uid = sessionData.session?.user.id;
+  if (!uid) throw new Error("Não autenticado");
+  const from = new Date(input.startTime - 120_000).toISOString();
+  const to = new Date(input.startTime + 120_000).toISOString();
+  const { data: dup } = await supabase
+    .from("user_activities" as never)
+    .select("id")
+    .eq("user_id", uid)
+    .eq("status", "completed")
+    .gte("start_time", from)
+    .lte("start_time", to)
+    .limit(1);
+  if (Array.isArray(dup) && dup.length > 0) {
+    throw new Error("Essa atividade já foi importada (existe outra com o mesmo horário de início).");
+  }
+  const started = await startActivity(null, input.activityType as ActivityType);
+  const finished = await finishActivity(started.id, {
+    distance_meters: input.distanceMeters,
+    duration_seconds: input.movingSeconds,
+    elapsed_seconds: input.elapsedSeconds,
+    route_geojson: input.route,
+    description: input.description ?? null,
+    activity_type: input.activityType as ActivityType,
+    map_snapshot_url: input.mapSnapshotUrl ?? null,
+    elevation_gain: input.elevationGain,
+  });
+  const activityId = finished?.id ?? started.id;
+  // Horário real do treino (não o da importação).
+  await supabase
+    .from("user_activities" as never)
+    .update({
+      start_time: new Date(input.startTime).toISOString(),
+      end_time: new Date(input.endTime).toISOString(),
+    } as never)
+    .eq("id", activityId)
+    .eq("user_id", uid);
+  // Segmentos/KOM a partir dos pontos com horário (best-effort).
+  void detectAndRecordEfforts(activityId, input.points, input.activityType);
+  return { ...(finished as UserActivity), id: activityId };
+}
+
 // Frente G (Req 3): cruza a rota da atividade com destinos aprovados e grava
 // as visitas + conquistas. Retorna quantos destinos novos foram registrados.
 export async function registerDestinationVisits(activityId: string): Promise<number> {

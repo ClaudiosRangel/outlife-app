@@ -104,6 +104,27 @@ export const HELP_ARTICLES: HelpArticle[] = [
     popular: true,
   },
   {
+    id: "importar-relogio",
+    category: "gravar",
+    title: "Importar treino do relógio (COROS, Garmin, Polar...)",
+    summary: "Traga atividades gravadas no relógio usando o arquivo .FIT, .GPX ou .TCX.",
+    steps: [
+      "No app do relógio, abra a atividade e exporte o arquivo. COROS: ⋯ → Exportar dados → .fit. Garmin Connect: ⚙️ → Exportar original. Strava: ⋯ → Exportar GPX.",
+      "Salve o arquivo no celular (Arquivos/Downloads).",
+      "No OutVitar, toque em Perfil → Importar do relógio (ou no botão ⌚ da tela Gravar).",
+      "Toque em Escolher arquivo e selecione o treino.",
+      "Confira a prévia (trajeto, distância, tempo), ajuste a modalidade e toque em Salvar.",
+    ],
+    tips: [
+      "A atividade entra com a data e o horário reais do treino e conta para ranking e segmentos.",
+      "O mesmo treino não é importado duas vezes.",
+      "A conexão automática com relógios está nos planos; por enquanto é por arquivo.",
+    ],
+    keywords: ["relógio", "coros", "garmin", "polar", "suunto", "amazfit", "apple watch", "fit", "gpx", "tcx", "importar", "smartwatch"],
+    link: { to: "/atividade/importar", label: "Importar agora" },
+    popular: true,
+  },
+  {
     id: "fotos-percurso",
     category: "gravar",
     title: "Como tirar fotos durante a atividade",

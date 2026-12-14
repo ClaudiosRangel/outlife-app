@@ -65,7 +65,7 @@ import {
 import { classifyLevel, levelProgress, type UserLevel } from "@/lib/user-level";
 import { ReferralCard } from "@/components/ReferralCard";
 import type { ActivityType } from "@/lib/activity-metrics";
-import { LifeBuoy, Activity as ActivityIcon, ArrowLeft as MenuBackIcon, Clock, Route as RouteIcon, UserPen } from "lucide-react";
+import { LifeBuoy, Watch, Activity as ActivityIcon, ArrowLeft as MenuBackIcon, Clock, Route as RouteIcon, UserPen } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ChecklistCreateDialog } from "@/components/ChecklistCreateDialog";
@@ -807,6 +807,18 @@ function Profile() {
           </div>
           <span className="text-xs text-primary font-medium">{t("common.open")}</span>
         </button>
+        <Link
+          to="/atividade/importar"
+          className="flex w-full items-center justify-between rounded-2xl bg-card p-3 shadow-card"
+        >
+          <div className="flex items-center gap-3">
+            <span className="grid h-9 w-9 place-items-center rounded-xl bg-primary/15 text-primary">
+              <Watch size={16} />
+            </span>
+            <span className="text-sm font-semibold">Importar do relógio (COROS, Garmin...)</span>
+          </div>
+          <span className="text-xs text-primary font-medium">{t("common.open")}</span>
+        </Link>
         <Link
           to="/ajuda"
           className="flex w-full items-center justify-between rounded-2xl bg-card p-3 shadow-card"
