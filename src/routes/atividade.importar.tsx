@@ -12,6 +12,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { importActivityFromFile, uploadActivityMapSnapshot } from "@/lib/api";
 import { generateActivityMapSnapshot } from "@/lib/activity-map-snapshot";
 import { parseActivityFile, type ImportedActivity } from "@/lib/activity-file-import";
+import { decideMotorized } from "@/lib/motorized";
 
 export const Route = createFileRoute("/atividade/importar")({
   component: ImportActivityScreen,
@@ -57,6 +58,7 @@ function ImportActivityScreen() {
   const [snapshot, setSnapshot] = useState<Blob | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [reading, setReading] = useState(false);
+  const [motor_, setMotor_] = useState(false);
 
   useEffect(() => () => {
     if (previewUrl) URL.revokeObjectURL(previewUrl);
@@ -103,7 +105,15 @@ function ImportActivityScreen() {
           mapSnapshotUrl = null;
         }
       }
+      const motor = decideMotorized({
+        userSaidMotor: motor_,
+        activityType: modalidade,
+        distanceMeters: activity.distanceMeters,
+        movingSeconds: activity.movingSeconds,
+      });
       return importActivityFromFile({
+        motorized: motor.motorized,
+        motorizedSource: motor.source,
         activityType: modalidade,
         description: description.trim() || null,
         points: activity.points,
@@ -230,6 +240,25 @@ function ImportActivityScreen() {
                   {m.label}
                 </button>
               ))}
+            </div>
+            <div className="mt-4 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Como foi a atividade?</div>
+            <div className="mt-2 grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => setMotor_(false)}
+                className={`rounded-2xl border p-3 text-left ${!motor_ ? "border-primary bg-primary/10" : "border-border bg-card"}`}
+              >
+                <span className="block text-sm font-semibold">💪 Esforço físico</span>
+                <span className="block text-[11px] text-muted-foreground">Entra no ranking.</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setMotor_(true)}
+                className={`rounded-2xl border p-3 text-left ${motor_ ? "border-[#f97316] bg-[#f97316]/10" : "border-border bg-card"}`}
+              >
+                <span className="block text-sm font-semibold">🏍️ Com motor</span>
+                <span className="block text-[11px] text-muted-foreground">Fica fora do ranking.</span>
+              </button>
             </div>
             <div className="mt-4 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Como foi? (opcional)</div>
             <Textarea

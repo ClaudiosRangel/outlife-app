@@ -11,6 +11,7 @@ import {
   startActivity,
   updateActivityProgress,
   finishActivity,
+  setActivityMotorized,
   discardActivity,
   detectAndRecordEfforts,
   uploadActivityImage,
@@ -53,6 +54,9 @@ import {
 import { ReviewPromptDialog } from "@/components/ReviewPromptDialog";
 import { computeActivityMetrics, paceUnitFor } from "@/lib/activity-metrics";
 import { ActivityTypePicker } from "@/components/ActivityTypePicker";
+import { Switch } from "@/components/ui/switch";
+import { decideMotorized, getMotorChoice, setMotorChoice } from "@/lib/motorized";
+import { isAutoPauseEnabled, setAutoPauseEnabled } from "@/lib/auto-pause-setting";
 import { SosButton } from "@/components/SosButton";
 import { getPreferredActivity, setPreferredActivity } from "@/lib/preferred-activity";
 import { mpsToKmh } from "@/lib/instant-speed";
@@ -410,6 +414,14 @@ function TrackActivityPage() {
       // possa enfileirá-lo na Sync_Queue (Requirement 2.2). Fica `null`
       // quando a geração falha ou não produz imagem (Requirement 2.5).
       let snapshotBlob: Blob | null = null;
+      // Com motor (escolha do usuário ou velocidade incompatível): a atividade
+      // é salva normalmente, mas fica fora de ranking, liga e segmentos.
+      const motor = decideMotorized({
+        userSaidMotor: motorChoice,
+        activityType,
+        distanceMeters: result.distance,
+        movingSeconds: result.duration,
+      });
       try {
         // Começou sem internet: não há registro no servidor ainda; vai para a fila.
         if (!activityId) throw new Error("offline-start");
@@ -458,7 +470,16 @@ function TrackActivityPage() {
         // segmento a partir dos pontos gravados (com timestamp). Best-effort —
         // já é try/catch interno em detectAndRecordEfforts; nunca bloqueia o
         // salvamento. Usa o id remoto da atividade quando disponível.
-        void detectAndRecordEfforts(activityId, result.points, activityType ?? undefined);
+        if (!motor.motorized) {
+          void detectAndRecordEfforts(activityId, result.points, activityType ?? undefined);
+        } else if (finished?.id) {
+          void setActivityMotorized(finished.id, true, motor.source);
+          if (motor.source === "auto") {
+            toast.info(
+              "A velocidade ficou acima do esperado para esforço físico, então a atividade foi salva fora do ranking.",
+            );
+          }
+        }
 
         // Fotos tiradas durante a gravação: sobem depois (best-effort). Se
         // falhar, continuam no aparelho e não atrapalham o salvamento.
@@ -499,6 +520,8 @@ function TrackActivityPage() {
             elapsed_seconds: result.elapsed,
             route_geojson: result.route,
             activity_type: activityType ?? null,
+            is_motorized: motor.motorized,
+            motorized_source: motor.source,
             elevation_gain: result.elevationGain,
             map_snapshot_blob: snapshotBlob,
             description: skipExtras ? null : description.trim() || null,
@@ -530,6 +553,8 @@ function TrackActivityPage() {
     onSuccess: (a) => {
       toast.success(t("activity.toasts.saved"));
       setTrackPhotoCount(0);
+        setMotorChoice(false);
+        setMotorChoiceState(false);
       tracker.reset();
       tracker.setActivityId(null);
       setFinishSheetOpen(false);
@@ -548,6 +573,8 @@ function TrackActivityPage() {
         // Guardada na fila: está segura. Limpa a gravação.
         toast.success(e.message, { duration: 6000 });
         setTrackPhotoCount(0);
+        setMotorChoice(false);
+        setMotorChoiceState(false);
         tracker.reset();
         tracker.setActivityId(null);
         setFinishSheetOpen(false);
@@ -593,11 +620,16 @@ function TrackActivityPage() {
     if (activityId) await discardActivity(activityId).catch(() => {});
     await discardTrackPhotos().catch(() => {});
     setTrackPhotoCount(0);
+        setMotorChoice(false);
+        setMotorChoiceState(false);
     tracker.discard();
     tracker.setActivityId(null);
     toast(t("activity.toasts.discarded"));
   };
 
+  const [autoPauseOn, setAutoPauseOn] = useState(() => isAutoPauseEnabled());
+  // Esforço físico (padrão) ou com motor: motor fica fora do ranking.
+  const [motorChoice, setMotorChoiceState] = useState(() => getMotorChoice());
   const isIdle = tracker.status === "idle";
   const isTracking = tracker.status === "tracking";
   const isPaused = tracker.status === "paused";
@@ -695,6 +727,24 @@ function TrackActivityPage() {
           {tracker.gpsSignalState === "sem_sinal" && t("activity.gpsSignal.semSinal")}
         </div>
       )}
+
+      {/* Pausa automática: o usuário decide (como no Strava). Desligada, o
+          tempo conta o tempo todo e o app nunca pausa sozinho. */}
+      <label className="mx-5 mt-3 flex items-center justify-between rounded-2xl bg-card px-3 py-2.5 shadow-card">
+        <span className="min-w-0">
+          <span className="block text-sm font-semibold">Pausa automática ao parar</span>
+          <span className="block text-[11px] text-muted-foreground">
+            {autoPauseOn ? "Pausa o tempo quando você para." : "Desligada: o tempo conta o tempo todo."}
+          </span>
+        </span>
+        <Switch
+          checked={autoPauseOn}
+          onCheckedChange={(on) => {
+            setAutoPauseOn(on);
+            setAutoPauseEnabled(on);
+          }}
+        />
+      </label>
 
       <div className="mx-5 mt-3">
         <Suspense fallback={<Skeleton className="h-[320px] w-full rounded-2xl" />}>
@@ -824,6 +874,37 @@ function TrackActivityPage() {
           </div>
         );
       })()}
+
+      {/* Esforço físico x motor: atividade com motor não entra no ranking. */}
+      {isIdle && !tracker.hasOrphan && (
+        <div className="mx-5 mt-4">
+          <div className="text-[11px] uppercase tracking-widest text-muted-foreground">Como será a atividade?</div>
+          <div className="mt-2 grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setMotorChoiceState(false);
+                setMotorChoice(false);
+              }}
+              className={`rounded-2xl border p-3 text-left active:scale-[0.99] ${!motorChoice ? "border-primary bg-primary/10" : "border-border bg-card"}`}
+            >
+              <span className="block text-sm font-semibold">💪 Esforço físico</span>
+              <span className="block text-[11px] text-muted-foreground">Pernas, braços e fôlego. Entra no ranking.</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setMotorChoiceState(true);
+                setMotorChoice(true);
+              }}
+              className={`rounded-2xl border p-3 text-left active:scale-[0.99] ${motorChoice ? "border-[#f97316] bg-[#f97316]/10" : "border-border bg-card"}`}
+            >
+              <span className="block text-sm font-semibold">🏍️ Com motor</span>
+              <span className="block text-[11px] text-muted-foreground">Moto, carro, e-bike, lancha... Fica fora do ranking.</span>
+            </button>
+          </div>
+        </div>
+      )}
 
       <div className="mx-5 mt-4 flex flex-col gap-2">
         {isIdle && !tracker.hasOrphan && (

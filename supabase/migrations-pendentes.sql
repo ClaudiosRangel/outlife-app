@@ -1325,3 +1325,4 @@ alter table public.profile_contacts
 -- 74) 20261214100000_bora-agora.sql (sinal 'Bora agora?' para amigos da cidade: activity_calls + respostas + RPCs, expira em 2h) - PENDENTE
 -- 75) 20261215100000_feedback-termometro.sql (opiniao com carinhas 1-5 + NPS 0-10 + gostou de + sugestao; pergunta automatica 1x) - PENDENTE
 -- 76) 20261216100000_novo-slogan.sql (slogan da Home/boas-vindas: 'O que voce viveu ninguem rouba', so troca se ainda for o antigo) - PENDENTE
+-- 77) 20261217100000_atividade-com-motor.sql (is_motorized: atividade com motor fica fora de ranking/liga/segmentos; reescreve fetch_activity_ranking, fetch_league_standings, process_league_rollover, detect_segment_efforts) - PENDENTE

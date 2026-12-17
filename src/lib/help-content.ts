@@ -138,6 +138,52 @@ export const HELP_ARTICLES: HelpArticle[] = [
     keywords: ["foto", "câmera", "imagem", "capa", "galeria"],
   },
   {
+    id: "com-motor",
+    category: "gravar",
+    title: "Atividade com motor ou esforço físico: o que muda?",
+    summary: "Só atividades de esforço físico entram em ranking, ligas e segmentos.",
+    steps: [
+      "Antes de iniciar, na tela Gravar, escolha Esforço físico (padrão) ou Com motor.",
+      "Com motor (moto, carro, e-bike, lancha...) a atividade é salva no seu perfil normalmente, mas fica fora do ranking, da liga semanal e dos segmentos.",
+      "Esforço físico (caminhar, correr, pedalar, trilha...) conta em tudo.",
+    ],
+    tips: [
+      "Se a velocidade for incompatível com a modalidade (ex.: corrida a 40 km/h), o app marca como motor sozinho e avisa você.",
+      "Isso deixa o ranking justo para todo mundo.",
+    ],
+    keywords: ["motor", "moto", "carro", "e-bike", "ranking", "justo", "injusto", "liga", "kom", "esforço físico"],
+  },
+  {
+    id: "pausa-automatica",
+    category: "gravar",
+    title: "Pausa automática: ligar ou desligar",
+    summary: "Escolha se o tempo para sozinho quando você para.",
+    steps: [
+      "Na tela Gravar, use a chave Pausa automática ao parar.",
+      "Ligada (padrão): o tempo só conta enquanto você se move; ao parar, o app pausa e volta sozinho quando você andar de novo.",
+      "Desligada: o tempo conta o tempo todo e o app nunca pausa sozinho.",
+    ],
+    tips: ["Testando em casa, parado? Com a pausa ligada o app pausa mesmo, porque você não está se movendo. Desligue para testar."],
+    keywords: ["pausa", "pausou sozinho", "auto pause", "parar", "pausado automaticamente", "cronômetro"],
+  },
+  {
+    id: "formatos-compartilhar",
+    category: "gravar",
+    title: "Formatos para compartilhar a atividade",
+    summary: "Foto com trajeto e números, linha discreta, número gigante e adesivos transparentes.",
+    steps: [
+      "Abra a atividade e toque em Story (ou em Compartilhar conquista, ao terminar).",
+      "Escolha o formato: Completo, Foto + estatísticas, Linha discreta, Número gigante, Adesivo: números ou Adesivo: trajeto.",
+      "Escolha o fundo: a foto da atividade, uma foto da galeria ou o fundo escuro.",
+      "Toque em Compartilhar e escolha o Instagram, o WhatsApp ou outro app.",
+    ],
+    tips: [
+      "Os adesivos são PNG transparente: salve e coloque sobre qualquer foto ou vídeo nos Stories.",
+      "Os números ficam abaixo da faixa onde o Instagram mostra seu nome e foto.",
+    ],
+    keywords: ["compartilhar", "story", "instagram", "adesivo", "sticker", "foto", "trajeto", "formato", "whatsapp"],
+  },
+  {
     id: "tempo-movimento",
     category: "gravar",
     title: "Tempo em movimento × tempo total",

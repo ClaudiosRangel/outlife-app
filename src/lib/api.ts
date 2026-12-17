@@ -1121,6 +1121,31 @@ export async function finishActivity(
  * Salva uma atividade importada de arquivo do relógio (.FIT/.GPX/.TCX), com
  * o horário REAL do treino. Recusa duplicada (mesmo início ± 2 min).
  */
+/**
+ * Marca a atividade como feita com motor (fora de ranking, liga e segmentos).
+ * Best-effort: se a coluna ainda não existe no banco (migration pendente),
+ * não atrapalha o salvamento.
+ */
+export async function setActivityMotorized(
+  activityId: string,
+  motorized: boolean,
+  source: "user" | "auto" | null,
+): Promise<boolean> {
+  const { data: sessionData } = await supabase.auth.getSession();
+  const uid = sessionData.session?.user.id;
+  if (!uid) return false;
+  const { error } = await supabase
+    .from("user_activities" as never)
+    .update({ is_motorized: motorized, motorized_source: motorized ? source : null } as never)
+    .eq("id", activityId)
+    .eq("user_id", uid);
+  if (error) {
+    console.warn("setActivityMotorized falhou (ignorado):", error.message);
+    return false;
+  }
+  return true;
+}
+
 export async function importActivityFromFile(input: {
   activityType: string;
   description?: string | null;
@@ -1133,6 +1158,8 @@ export async function importActivityFromFile(input: {
   elapsedSeconds: number;
   elevationGain: number;
   mapSnapshotUrl?: string | null;
+  motorized?: boolean;
+  motorizedSource?: "user" | "auto" | null;
 }): Promise<UserActivity> {
   const { data: sessionData } = await supabase.auth.getSession();
   const uid = sessionData.session?.user.id;
@@ -1171,8 +1198,13 @@ export async function importActivityFromFile(input: {
     } as never)
     .eq("id", activityId)
     .eq("user_id", uid);
-  // Segmentos/KOM a partir dos pontos com horário (best-effort).
-  void detectAndRecordEfforts(activityId, input.points, input.activityType);
+  if (input.motorized) {
+    // Com motor: fica fora de ranking, liga e segmentos.
+    await setActivityMotorized(activityId, true, input.motorizedSource ?? "user");
+  } else {
+    // Segmentos/KOM a partir dos pontos com horário (best-effort).
+    void detectAndRecordEfforts(activityId, input.points, input.activityType);
+  }
   return { ...(finished as UserActivity), id: activityId };
 }
 

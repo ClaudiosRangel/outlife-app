@@ -20,7 +20,8 @@ import { Button } from "@/components/ui/button";
 import { computeActivityMetrics, paceUnitFor } from "@/lib/activity-metrics";
 import { computeByMetricForm, type MetricForm } from "@/lib/metric-forms";
 import { generateActivityBanner, type ActivityBannerMetric, type ActivityBannerVariant } from "@/lib/banner-generator";
-import { generateActivityStory, type StoryMetric } from "@/lib/story-generator";
+import { ShareStudioSheet } from "@/components/ShareStudio";
+import { type StoryMetric } from "@/lib/story-generator";
 import { generateActivityVideo, canExportVideo } from "@/lib/activity-video-export";
 import { shareContent } from "@/lib/share";
 import { useAuth } from "@/hooks/use-auth";
@@ -117,6 +118,7 @@ function ActivityDetailPage() {
   const [cinematicOpen, setCinematicOpen] = useState(false);
   const [videoOverlayUrl, setVideoOverlayUrl] = useState<string | null>(null);
   const [generatingStory, setGeneratingStory] = useState(false);
+  const [studioOpen, setStudioOpen] = useState(false);
   const [exportingVideo, setExportingVideo] = useState(false);
   const [videoProgress, setVideoProgress] = useState(0);
   const videoInputRef = useRef<HTMLInputElement>(null);
@@ -277,29 +279,6 @@ function ActivityDetailPage() {
     return list;
   };
 
-  const handleShareStory = async () => {
-    if (!activity) return;
-    setGeneratingStory(true);
-    try {
-      const blob = await generateActivityStory({
-        path: coords,
-        activityName,
-        metrics: premiumMetrics(),
-        backgroundUrl: activity.image_url ?? null,
-      });
-      const deepLink = `${window.location.origin}/a/${activityId}`;
-      await shareContent({
-        file: blob,
-        fileName: "outvitar-story.webp",
-        title: t("activity.shareBannerTitle"),
-        text: `${t("activity.shareBannerText")} ${deepLink}`,
-      });
-    } catch {
-      toast.error(t("activity.shareBannerError"));
-    } finally {
-      setGeneratingStory(false);
-    }
-  };
 
   const handlePickVideo = (file: File) => {
     // Libera URL anterior, se houver.
@@ -572,7 +551,7 @@ function ActivityDetailPage() {
               <Video size={16} /> {t("activity.videoWithMetrics", { defaultValue: "Vídeo com métricas" })}
             </button>
             <button
-              onClick={handleShareStory}
+              onClick={() => setStudioOpen(true)}
               disabled={generatingStory}
               className="flex flex-1 items-center justify-center gap-2 rounded-2xl bg-[#f97316] py-3 text-sm font-semibold text-white active:scale-[0.98] disabled:opacity-60"
             >
@@ -683,6 +662,17 @@ function ActivityDetailPage() {
             shareProgress={videoProgress}
           />
         </Suspense>
+      )}
+      {studioOpen && activity && coords.length >= 2 && (
+        <ShareStudioSheet
+          open={studioOpen}
+          onOpenChange={setStudioOpen}
+          path={coords}
+          activityName={activityName}
+          metrics={premiumMetrics()}
+          photoUrl={activity.image_url ?? null}
+          activityId={activityId}
+        />
       )}
       {videoOverlayUrl && coords.length >= 2 && (
         <Suspense fallback={null}>

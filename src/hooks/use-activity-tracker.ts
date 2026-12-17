@@ -27,11 +27,13 @@ import {
   isStationary,
   movingCredit,
   NO_SIGNAL_PAUSE_MS,
+  reportsStandingStill,
   stopRadiusFor,
   TIMING_MAX_ACCURACY_M,
   trimWindow,
   type WindowSample,
 } from "@/lib/auto-pause";
+import { isAutoPauseEnabled } from "@/lib/auto-pause-setting";
 import {
   loadActive,
   saveActive,
@@ -85,6 +87,8 @@ function useActivityTrackerCore() {
   // Última leitura boa (base do tempo em movimento) e quando chegou (relógio).
   const prevGoodRef = useRef<{ lat: number; lng: number; ts: number } | null>(null);
   const lastGoodWallRef = useRef(0);
+  // Última leitura mostrou o aparelho parado: o relógio da tela não "adianta".
+  const standingStillRef = useRef(false);
   // Trajeto de reserva: leituras com precisão até 30 m, a cada 10 m. Só é
   // usado ao finalizar se o GPS ficou fraco o tempo todo e o trajeto normal
   // não tem 2 pontos (antes a atividade era descartada como "muito curta").
@@ -299,8 +303,20 @@ function useActivityTrackerCore() {
     // são o mesmo número.
     const prevGood = prevGoodRef.current;
     let credited = 0;
+    const autoPauseOn = isAutoPauseEnabled();
     if (prevGood && !autoPausedRef.current) {
-      credited = movingCredit(prevGood, good, type);
+      const dtSec = (good.ts - prevGood.ts) / 1000;
+      if (!autoPauseOn) {
+        // Pausa automática desligada: conta todo o tempo da gravação (leituras
+        // de até 1 min de intervalo).
+        credited = dtSec > 0 && dtSec <= 60 ? dtSec : movingCredit(prevGood, good, type);
+      } else {
+        credited = movingCredit(prevGood, good, type);
+        // O próprio GPS diz que está parado: não credita (o cronômetro não sobe
+        // parado para depois voltar atrás).
+        if (dtSec <= 10 && reportsStandingStill(sensorSpeed, type)) credited = 0;
+      }
+      standingStillRef.current = autoPauseOn && reportsStandingStill(sensorSpeed, type);
       durationRef.current += credited;
     }
     prevGoodRef.current = good;
@@ -315,7 +331,7 @@ function useActivityTrackerCore() {
     // (estilo Strava: só pausa com a pessoa realmente parada).
     const win = stopWindowRef.current;
     const radius = stopRadiusFor(type, win.map((w) => w.accuracy));
-    const stationary = isStationary(win, radius, type);
+    const stationary = autoPauseOn && isStationary(win, radius, type);
     if (stationary && !autoPausedRef.current) {
       // Confirmou parada: os 15 s parados não contam como movimento.
       durationRef.current = Math.max(0, durationRef.current - creditedInWindow(win));
@@ -431,7 +447,7 @@ function useActivityTrackerCore() {
     timerRef.current = setInterval(() => {
       const moving =
         statusRef.current === "tracking" && !autoPausedRef.current && !manualPausedRef.current;
-      const ahead = moving && lastGoodWallRef.current
+      const ahead = moving && !standingStillRef.current && lastGoodWallRef.current
         ? Math.min(3, Math.max(0, (Date.now() - lastGoodWallRef.current) / 1000))
         : 0;
       setDuration(Math.round(durationRef.current + ahead));
@@ -862,6 +878,7 @@ function useActivityTrackerCore() {
     if (status !== "tracking") return;
     const interval = setInterval(() => {
       if (manualPausedRef.current || autoPausedRef.current) return;
+      if (!isAutoPauseEnabled()) return;
       const last = lastGoodWallRef.current;
       if (last && Date.now() - last >= NO_SIGNAL_PAUSE_MS) {
         autoPausedRef.current = true;

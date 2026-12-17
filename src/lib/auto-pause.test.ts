@@ -77,3 +77,14 @@ describe("auto-pausa estilo Strava", () => {
     );
   });
 });
+
+import { reportsStandingStill } from "./auto-pause";
+describe("reportsStandingStill (cronômetro não sobe parado)", () => {
+  it("parado pelo GPS não credita; andando credita; sem velocidade não decide", () => {
+    expect(reportsStandingStill(0, "caminhada")).toBe(true);
+    expect(reportsStandingStill(0.05, "corrida")).toBe(true);
+    expect(reportsStandingStill(1.2, "caminhada")).toBe(false);
+    expect(reportsStandingStill(null, "caminhada")).toBe(false);
+    expect(reportsStandingStill(undefined, "pedalada")).toBe(false);
+  });
+});

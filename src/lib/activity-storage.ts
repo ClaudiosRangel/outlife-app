@@ -2,6 +2,7 @@ import localforage from "localforage";
 import type { TrackPoint, TrackerStatus } from "@/hooks/use-activity-tracker";
 import {
   finishActivity,
+  setActivityMotorized,
   startActivity,
   uploadActivityImage,
   uploadActivityMapSnapshot,
@@ -171,6 +172,9 @@ export type QueuedActivity = {
    * enviado apenas na sincronização (Requirement 2.2).
    */
   map_snapshot_blob?: Blob | null;
+  /** Atividade com motor: fora de ranking/liga/segmentos (aplicado ao sincronizar). */
+  is_motorized?: boolean;
+  motorized_source?: "user" | "auto" | null;
   /** Dono da atividade: só é enviada com essa conta logada. */
   userId?: string | null;
   /** Texto e foto escolhidos ao finalizar (vão junto quando sincronizar). */
@@ -349,6 +353,9 @@ async function doFlushQueue(): Promise<{ synced: number; failed: number }> {
       synced += 1;
       // O servidor pode ter gravado num registro novo (o antigo tinha sumido).
       const finalId = finished?.id ?? remoteId!;
+      if (item.is_motorized) {
+        await setActivityMotorized(finalId, true, item.motorized_source ?? "user").catch(() => false);
+      }
       // Fotos do percurso guardadas com o id da fila: sobem agora. Se falhar,
       // passam a seguir o id do servidor e sobem na próxima sincronização.
       try {

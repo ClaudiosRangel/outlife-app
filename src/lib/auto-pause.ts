@@ -107,6 +107,17 @@ export function isStationary(
   return inWin.every((s) => haversineMeters(s, last) <= radiusM);
 }
 
+/**
+ * O próprio GPS informa que o aparelho está parado (velocidade Doppler bem
+ * abaixo do limite de movimento da modalidade)? Usado para NÃO creditar tempo
+ * em movimento enquanto a pessoa está parada. Antes o cronômetro subia por
+ * alguns segundos e, ao confirmar a parada, "voltava" (ex.: 00:17 → 00:06).
+ * A metade do limite evita perder tempo de quem anda devagar.
+ */
+export function reportsStandingStill(speed: number | null | undefined, activityType: string | null | undefined): boolean {
+  return speed != null && Number.isFinite(speed) && speed >= 0 && speed < movingMinSpeedFor(activityType) * 0.5;
+}
+
 /** Segundos creditados nos últimos 15 s (para descontar ao confirmar a parada). */
 export function creditedInWindow(win: WindowSample[]): number {
   if (win.length === 0) return 0;

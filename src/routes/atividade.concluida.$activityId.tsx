@@ -16,7 +16,7 @@ import {
 } from "@/lib/api";
 import { computeActivityMetrics } from "@/lib/activity-metrics";
 import { computeByMetricForm, type MetricForm } from "@/lib/metric-forms";
-import { generateActivityStory } from "@/lib/story-generator";
+import { ShareStudioSheet } from "@/components/ShareStudio";
 import { shareContent } from "@/lib/share";
 import { toast } from "sonner";
 import { fetchActivityPersonalRecords, fetchMyWeekStreak, recordBadges } from "@/lib/engagement";
@@ -57,7 +57,8 @@ function AtividadeConcluida() {
   const { activityId } = Route.useParams();
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const [sharing, setSharing] = useState(false);
+  const [sharing] = useState(false);
+  const [studioOpen, setStudioOpen] = useState(false);
 
   const { data: activity } = useQuery({
     queryKey: ["activity", activityId],
@@ -114,28 +115,8 @@ function AtividadeConcluida() {
     return list;
   }, [activity, metricForm, t]);
 
-  const handleShare = async () => {
-    if (!activity) return;
-    setSharing(true);
-    try {
-      const blob = await generateActivityStory({
-        path: coords,
-        activityName,
-        metrics: storyMetrics,
-        backgroundUrl: activity.image_url ?? null,
-      });
-      const deepLink = `${window.location.origin}/a/${activityId}`;
-      await shareContent({
-        file: blob,
-        fileName: "outvitar-story.webp",
-        title: t("activity.shareBannerTitle", { defaultValue: "Minha atividade OutVitar" }),
-        text: `${t("activity.shareBannerText", { defaultValue: "Confira minha atividade no OutVitar!" })} ${deepLink}`,
-      });
-    } catch {
-      toast.error(t("activity.shareBannerError", { defaultValue: "Não foi possível gerar a imagem." }));
-    } finally {
-      setSharing(false);
-    }
+  const handleShare = () => {
+    if (activity) setStudioOpen(true);
   };
 
   return (
@@ -287,6 +268,17 @@ function AtividadeConcluida() {
           </button>
         </div>
       </div>
+      {studioOpen && activity && coords.length >= 2 && (
+        <ShareStudioSheet
+          open={studioOpen}
+          onOpenChange={setStudioOpen}
+          path={coords}
+          activityName={activityName}
+          metrics={storyMetrics}
+          photoUrl={activity.image_url ?? null}
+          activityId={activityId}
+        />
+      )}
     </div>
   );
 }
