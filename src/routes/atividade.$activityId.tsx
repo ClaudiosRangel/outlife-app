@@ -7,6 +7,8 @@ import { toast } from "sonner";
 import {
   fetchActivityById,
   fetchActivityTypes,
+  fetchPublicProfile,
+  resolveAsset,
   createSegment,
   fetchActivityGallery,
   addActivityImages,
@@ -29,6 +31,7 @@ import { Film, Video, Sparkles, Clapperboard, X as XIcon } from "lucide-react";
 
 const ActivityReplayMap = lazy(() => import("@/components/ActivityReplayMap"));
 const ActivityReplayCinematic = lazy(() => import("@/components/ActivityReplayCinematic"));
+const Replay3D = lazy(() => import("@/components/Route3D"));
 const ActivityVideoOverlay = lazy(() => import("@/components/ActivityVideoOverlay"));
 
 export const Route = createFileRoute("/atividade/$activityId")({
@@ -119,6 +122,13 @@ function ActivityDetailPage() {
   const [videoOverlayUrl, setVideoOverlayUrl] = useState<string | null>(null);
   const [generatingStory, setGeneratingStory] = useState(false);
   const [studioOpen, setStudioOpen] = useState(false);
+  const [view3dOpen, setView3dOpen] = useState(false);
+  const { data: ownerProfile, isFetched: ownerFetched } = useQuery({
+    queryKey: ["public-profile", activity?.user_id],
+    queryFn: () => fetchPublicProfile(activity!.user_id),
+    enabled: !!activity?.user_id && view3dOpen,
+    staleTime: 5 * 60 * 1000,
+  });
   const [exportingVideo, setExportingVideo] = useState(false);
   const [videoProgress, setVideoProgress] = useState(0);
   const videoInputRef = useRef<HTMLInputElement>(null);
@@ -522,6 +532,12 @@ function ActivityDetailPage() {
           >
             <Film size={18} /> {t("activity.watchCinematic", { defaultValue: "Assistir percurso (tela cheia)" })}
           </button>
+          <button
+            onClick={() => setView3dOpen(true)}
+            className="flex w-full items-center justify-center gap-2 rounded-2xl border-2 border-primary bg-primary/10 py-3.5 text-sm font-semibold text-primary active:scale-[0.98]"
+          >
+            🏔️ {t("activity.watch3d", { defaultValue: "Ver em 3D (relevo, zoom e avatar)" })}
+          </button>
           {/* Export de VÍDEO real do replay (compartilhável), quando o
               dispositivo suporta MediaRecorder + canvas.captureStream. */}
           {isOwner && canExportVideo() && (
@@ -660,6 +676,18 @@ function ActivityDetailPage() {
             onShareVideo={isOwner && canExportVideo() ? handleExportVideo : undefined}
             sharingVideo={exportingVideo}
             shareProgress={videoProgress}
+          />
+        </Suspense>
+      )}
+      {view3dOpen && ownerFetched && activity && coords.length >= 2 && (
+        <Suspense fallback={null}>
+          <Replay3D
+            path={coords}
+            activityType={activity.activity_type ?? null}
+            avatarUrl={ownerProfile?.avatar_url ? resolveAsset(ownerProfile.avatar_url) : null}
+            totalSeconds={activity.duration_seconds ?? 0}
+            elevationGain={activity.elevation_gain ?? null}
+            onClose={() => setView3dOpen(false)}
           />
         </Suspense>
       )}

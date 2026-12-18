@@ -18,6 +18,7 @@ import {
   uploadActivityMapSnapshot,
   uploadCommunityPostVideo,
   fetchMyProfile,
+  resolveAsset,
   fetchActivityTypes,
   type ActivityType,
   type LocationSharingMode,
@@ -69,6 +70,7 @@ const ACTIVITY_TYPES: readonly ActivityType[] = ["caminhada", "pedalada", "trilh
 class SavedOfflineError extends Error {}
 
 const ActivityMap = lazy(() => import("@/components/ActivityMap"));
+const Live3DMap = lazy(() => import("@/components/Route3D").then((m) => ({ default: m.Live3DMap })));
 
 export const Route = createFileRoute("/atividade/rastrear")({
   component: TrackActivityPage,
@@ -628,6 +630,8 @@ function TrackActivityPage() {
   };
 
   const [autoPauseOn, setAutoPauseOn] = useState(() => isAutoPauseEnabled());
+  // Mapa 3D ao vivo (experimental, desligado por padrão para poupar bateria).
+  const [live3d, setLive3d] = useState(false);
   // Esforço físico (padrão) ou com motor: motor fica fora do ranking.
   const [motorChoice, setMotorChoiceState] = useState(() => getMotorChoice());
   const isIdle = tracker.status === "idle";
@@ -746,15 +750,39 @@ function TrackActivityPage() {
         />
       </label>
 
-      <div className="mx-5 mt-3">
-        <Suspense fallback={<Skeleton className="h-[320px] w-full rounded-2xl" />}>
-          <ActivityMap
-            path={tracker.points.map((p) => ({ lat: p.lat, lng: p.lng }))}
-            current={tracker.currentPos ? { lat: tracker.currentPos.lat, lng: tracker.currentPos.lng } : null}
-            follow={isTracking || isPaused}
-            height={320}
-          />
-        </Suspense>
+      <div className="relative mx-5 mt-3">
+        {live3d ? (
+          <Suspense fallback={<Skeleton className="h-[320px] w-full rounded-2xl" />}>
+            <Live3DMap
+              path={tracker.points.map((p) => ({ lat: p.lat, lng: p.lng }))}
+              current={tracker.currentPos ? { lat: tracker.currentPos.lat, lng: tracker.currentPos.lng } : null}
+              activityType={activityType ?? null}
+              avatarUrl={myProfile?.avatar_url ? resolveAsset(myProfile.avatar_url) : null}
+              height={320}
+              onUnavailable={(msg) => {
+                setLive3d(false);
+                toast.info(msg);
+              }}
+            />
+          </Suspense>
+        ) : (
+          <Suspense fallback={<Skeleton className="h-[320px] w-full rounded-2xl" />}>
+            <ActivityMap
+              path={tracker.points.map((p) => ({ lat: p.lat, lng: p.lng }))}
+              current={tracker.currentPos ? { lat: tracker.currentPos.lat, lng: tracker.currentPos.lng } : null}
+              follow={isTracking || isPaused}
+              height={320}
+            />
+          </Suspense>
+        )}
+        <button
+          type="button"
+          onClick={() => setLive3d((v) => !v)}
+          className="absolute right-3 top-3 z-[500] rounded-full bg-black/60 px-3 py-1.5 text-xs font-bold text-white backdrop-blur"
+          aria-label="Alternar mapa 3D"
+        >
+          {live3d ? "2D" : "3D"}
+        </button>
       </div>
 
       {/* Painel de gravação estilo Strava: Tempo em destaque no topo, depois

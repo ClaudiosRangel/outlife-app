@@ -138,6 +138,26 @@ export const HELP_ARTICLES: HelpArticle[] = [
     keywords: ["foto", "câmera", "imagem", "capa", "galeria"],
   },
   {
+    id: "mapa-3d",
+    category: "mapa",
+    title: "Mapa 3D: replay com relevo e avatar",
+    summary: "Veja o trajeto sobre montanhas e prédios em 3D, com zoom e giro.",
+    steps: [
+      "Abra uma atividade sua ou de um amigo e toque em Ver em 3D.",
+      "Toque em Reproduzir: o avatar percorre o trajeto e a câmera acompanha.",
+      "Troque a câmera: Seguir (atrás do avatar), Órbita (girando) ou Livre (você move com os dedos).",
+      "Gire com dois dedos, incline arrastando para cima/baixo e use o pinça para o zoom.",
+      "Use a barra para ir direto a um ponto, e 1x/2x/4x para mudar a velocidade.",
+    ],
+    tips: [
+      "Durante a gravação, o botão 3D no canto do mapa liga uma visão 3D ao vivo (experimental, gasta mais bateria).",
+      "Se o aparelho não suportar o 3D, o app avisa e continua no mapa normal.",
+      "Foto da rua (placas e sinalização) aparece onde existir cobertura colaborativa; em trilhas costuma não ter.",
+    ],
+    keywords: ["3d", "relevo", "avatar", "montanha", "replay", "zoom", "rua", "placas", "satélite"],
+    popular: false,
+  },
+  {
     id: "com-motor",
     category: "gravar",
     title: "Atividade com motor ou esforço físico: o que muda?",
