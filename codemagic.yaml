@@ -19,6 +19,7 @@ workflows:
       #   - VITE_SUPABASE_PROJECT_ID
       #   - VITE_MAPBOX_TOKEN          (pk. público do Mapbox)
       #   - VITE_SENTRY_DSN            (opcional)
+#   - VITE_MAPILLARY_TOKEN       (opcional; Client Token MLY|... — foto da rua no replay 3D)
       #   - GOOGLE_SERVICE_INFO_PLIST  (base64 do GoogleService-Info.plist, push iOS)
       # Essas VITE_* precisam existir no ambiente ANTES do `npm run build:native`,
       # pois o Vite as embute no bundle em BUILD TIME. Sem elas, o app abre e
