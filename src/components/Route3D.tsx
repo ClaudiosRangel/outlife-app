@@ -231,6 +231,7 @@ function createScene(opts: {
   map.addControl(new mapboxgl.AttributionControl({ compact: true }), "bottom-left");
   map.on("style.load", () => addScene(map, thin(fullCoords), thin(doneCoords)));
   map.on("load", () => {
+    map.resize();
     fitAll(map, opts.route, 0);
     opts.onReady();
   });
@@ -261,6 +262,12 @@ function createScene(opts: {
     .setLngLat([first.lng, first.lat])
     .addTo(map);
 
+  // O tamanho do contêiner pode mudar depois de criado (tela girada, layout
+  // terminando de montar): sempre reajusta o mapa ao tamanho real.
+  const resizeObs = typeof ResizeObserver !== "undefined" ? new ResizeObserver(() => map.resize()) : null;
+  resizeObs?.observe(opts.container);
+  setTimeout(() => map.resize(), 300);
+
   return {
     map,
     avatar,
@@ -277,6 +284,7 @@ function createScene(opts: {
     setStyle: (s) => map.setStyle(STYLE_URL[s]),
     destroy: () => {
       try {
+        resizeObs?.disconnect();
         avatar.remove();
         map.remove();
       } catch {
@@ -471,7 +479,10 @@ export default function Replay3D({
 
   return (
     <div className="fixed inset-0 z-[70] bg-black">
-      <div ref={containerRef} className="absolute inset-0" />
+      {/* O CSS do Mapbox põe `position: relative` no contêiner do mapa, o que
+          anulava o `absolute inset-0` e deixava o mapa com altura quase zero.
+          Tamanho explícito (inline) resolve. */}
+      <div ref={containerRef} style={{ position: "absolute", top: 0, left: 0, width: "100%", height: "100%" }} />
 
       {!ready && !error && (
         <div className="absolute inset-0 grid place-items-center bg-black/70 text-white">
@@ -722,7 +733,7 @@ export function Live3DMap({
 
   return (
     <div className="relative overflow-hidden rounded-2xl" style={{ height }}>
-      <div ref={containerRef} className="absolute inset-0" />
+      <div ref={containerRef} style={{ position: "absolute", top: 0, left: 0, width: "100%", height: "100%" }} />
       {!ready && (
         <div className="absolute inset-0 grid place-items-center bg-black/60 text-xs text-white">
           <Loader2 className="animate-spin" />
