@@ -148,6 +148,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "Troque a câmera: Seguir (atrás do avatar), Órbita (girando) ou Livre (você move com os dedos).",
       "Gire com dois dedos, incline arrastando para cima/baixo e use o pinça para o zoom.",
       "Use a barra para ir direto a um ponto, e 1x/2x/4x para mudar a velocidade.",
+      "Para gerar um vídeo: toque em Gerar vídeo (🎬), espere terminar (20 a 40 segundos) e escolha Compartilhar nas redes ou Publicar na comunidade.",
     ],
     tips: [
       "Durante a gravação, o botão 3D no canto do mapa liga uma visão 3D ao vivo (experimental, gasta mais bateria).",

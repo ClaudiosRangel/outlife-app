@@ -21,6 +21,147 @@ import {
   type Route3D,
 } from "@/lib/route-3d";
 import { fetchStreetPhoto, getMapillaryToken, type StreetPhoto } from "@/lib/mapillary";
+import { useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { canExportVideo, pickVideoMimeType } from "@/lib/activity-video-export";
+import { createCommunityPost, uploadCommunityPostVideo, type CommunityPostCategory } from "@/lib/api";
+import { shareContent } from "@/lib/share";
+import { coverRect, recordingDurationMs } from "@/lib/route-3d";
+
+// ---- Vídeo 3D (gravado a partir do mapa, para compartilhar/publicar) ----
+const VW = 720;
+const VH = 1280;
+
+function loadAvatarImage(url: string | null): Promise<HTMLImageElement | null> {
+  if (!url) return Promise.resolve(null);
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.crossOrigin = "anonymous";
+    img.onload = () => resolve(img);
+    img.onerror = () => resolve(null);
+    img.src = url;
+    setTimeout(() => resolve(null), 4000);
+  });
+}
+
+type VideoStats = { distKm: number; seconds: number; altitude: number | null; progress: number };
+
+/** Desenha um quadro do vídeo: mapa 3D (recortado em 9:16), avatar, marca e números. */
+function drawVideoFrame(
+  ctx: CanvasRenderingContext2D,
+  map: mapboxgl.Map,
+  pos: { lat: number; lng: number } | null,
+  avatarImg: HTMLImageElement | null,
+  emoji: string,
+  stats: VideoStats,
+  fmt: (s: number) => string,
+) {
+  ctx.fillStyle = "#0f172a";
+  ctx.fillRect(0, 0, VW, VH);
+  const mc = map.getCanvas();
+  const r = coverRect(mc.width, mc.height, VW, VH);
+  try {
+    ctx.drawImage(mc, r.dx, r.dy, r.dw, r.dh);
+  } catch {
+    /* quadro ainda não pronto */
+  }
+
+  // Sombras para o texto aparecer sobre qualquer terreno.
+  const top = ctx.createLinearGradient(0, 0, 0, 380);
+  top.addColorStop(0, "rgba(0,0,0,0.55)");
+  top.addColorStop(1, "rgba(0,0,0,0)");
+  ctx.fillStyle = top;
+  ctx.fillRect(0, 0, VW, 380);
+  const bottom = ctx.createLinearGradient(0, VH - 520, 0, VH);
+  bottom.addColorStop(0, "rgba(0,0,0,0)");
+  bottom.addColorStop(1, "rgba(0,0,0,0.7)");
+  ctx.fillStyle = bottom;
+  ctx.fillRect(0, VH - 520, VW, 520);
+
+  // Avatar (o marcador do mapa é HTML e não entra no canvas: desenha aqui).
+  if (pos) {
+    const k = mc.width / Math.max(1, mc.clientWidth);
+    const pt = map.project([pos.lng, pos.lat]);
+    const x = r.dx + pt.x * k * r.scale;
+    const y = r.dy + pt.y * k * r.scale;
+    const R = 34;
+    const cy = y - 58;
+    ctx.save();
+    ctx.shadowColor = "rgba(0,0,0,0.55)";
+    ctx.shadowBlur = 16;
+    ctx.fillStyle = "#f97316";
+    ctx.beginPath();
+    ctx.moveTo(x - 12, cy + R - 4);
+    ctx.lineTo(x + 12, cy + R - 4);
+    ctx.lineTo(x, y - 8);
+    ctx.closePath();
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(x, cy, R + 4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(x, cy, R, 0, Math.PI * 2);
+    ctx.clip();
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(x - R, cy - R, R * 2, R * 2);
+    if (avatarImg) {
+      ctx.drawImage(avatarImg, x - R, cy - R, R * 2, R * 2);
+    } else {
+      ctx.font = "34px sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillStyle = "#000";
+      ctx.fillText(emoji, x, cy + 2);
+    }
+    ctx.restore();
+  }
+
+  // Marca (abaixo da faixa do Instagram/WhatsApp).
+  ctx.save();
+  ctx.shadowColor = "rgba(0,0,0,0.6)";
+  ctx.shadowBlur = 10;
+  ctx.textAlign = "left";
+  ctx.textBaseline = "alphabetic";
+  ctx.fillStyle = "#f8fafc";
+  ctx.font = "800 42px sans-serif";
+  ctx.fillText("OUTVITAR", 48, 230);
+  ctx.font = "600 22px sans-serif";
+  ctx.fillStyle = "rgba(248,250,252,0.85)";
+  ctx.fillText("O QUE VOCÊ VIVEU NINGUÉM ROUBA", 48, 264);
+
+  // Números (acima da faixa de resposta do story).
+  const cols: [string, string][] = [
+    ["DISTÂNCIA", `${stats.distKm.toFixed(2)} km`],
+    ["TEMPO", fmt(stats.seconds)],
+    ["ALTITUDE", stats.altitude != null ? `${stats.altitude} m` : "—"],
+  ];
+  const colW = (VW - 96) / 3;
+  cols.forEach(([label, value], i) => {
+    const cx = 48 + colW * i + colW / 2;
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#f97316";
+    ctx.font = "700 20px sans-serif";
+    ctx.fillText(label, cx, 1000);
+    ctx.fillStyle = "#f8fafc";
+    ctx.font = "800 46px sans-serif";
+    ctx.fillText(value, cx, 1056);
+  });
+  ctx.restore();
+
+  // Barra de progresso.
+  ctx.fillStyle = "rgba(255,255,255,0.28)";
+  ctx.fillRect(48, 1096, VW - 96, 8);
+  ctx.fillStyle = "#f97316";
+  ctx.fillRect(48, 1096, (VW - 96) * Math.min(1, Math.max(0, stats.progress)), 8);
+
+  // Créditos do mapa.
+  ctx.font = "500 16px sans-serif";
+  ctx.textAlign = "left";
+  ctx.fillStyle = "rgba(255,255,255,0.75)";
+  ctx.fillText("© Mapbox © OpenStreetMap", 48, 1128);
+}
 
 type Style3D = "satelite" | "outdoors";
 const STYLE_URL: Record<Style3D, string> = {
@@ -203,6 +344,8 @@ function createScene(opts: {
   onReady: () => void;
   onFail: (msg: string) => void;
   onUserMove: () => void;
+  /** Permite copiar o quadro do mapa para gravar vídeo (usa um pouco mais de memória). */
+  recordable?: boolean;
 }): SceneHandle | null {
   const token = getMapboxToken();
   if (!token) {
@@ -225,6 +368,7 @@ function createScene(opts: {
     pitch: 55,
     maxPitch: 80,
     antialias: true,
+    preserveDrawingBuffer: opts.recordable === true,
     attributionControl: false,
     fadeDuration: 0,
   });
@@ -343,6 +487,28 @@ export default function Replay3D({
   const lastDoneRef = useRef(0);
   const lastHudRef = useRef(0);
 
+  // Exportação em vídeo.
+  const qc = useQueryClient();
+  const videoOk = useMemo(() => canExportVideo(), []);
+  const [recording, setRecording] = useState(false);
+  const [recPct, setRecPct] = useState(0);
+  const [video, setVideo] = useState<{ blob: Blob; url: string } | null>(null);
+  const [caption, setCaption] = useState("Meu percurso em 3D no OutVitar 🏔️");
+  const [publishing, setPublishing] = useState(false);
+  const [sharingVideo, setSharingVideo] = useState(false);
+  const recordingRef = useRef(false);
+  const recDurRef = useRef(30000);
+  const cancelRecRef = useRef(false);
+  const posRef = useRef<{ lat: number; lng: number } | null>(null);
+  const altRef = useRef<number | null>(null);
+
+  useEffect(
+    () => () => {
+      if (video?.url) URL.revokeObjectURL(video.url);
+    },
+    [video],
+  );
+
   useEffect(() => {
     speedRef.current = speed;
   }, [speed]);
@@ -357,6 +523,7 @@ export default function Replay3D({
       const d = p * route.total;
       const pos = pointAtDistance(route, d);
       scene.avatar.setLngLat([pos.lng, pos.lat]);
+      posRef.current = { lat: pos.lat, lng: pos.lng };
 
       if (now - lastDoneRef.current > 140 || p >= 1 || p <= 0) {
         lastDoneRef.current = now;
@@ -377,8 +544,11 @@ export default function Replay3D({
         lastHudRef.current = now;
         try {
           const a = scene.map.queryTerrainElevation([pos.lng, pos.lat]);
-          setAltitude(typeof a === "number" && Number.isFinite(a) ? Math.round(a) : null);
+          const alt = typeof a === "number" && Number.isFinite(a) ? Math.round(a) : null;
+          altRef.current = alt;
+          setAltitude(alt);
         } catch {
+          altRef.current = null;
           setAltitude(null);
         }
         setProgress(p);
@@ -397,6 +567,7 @@ export default function Replay3D({
       avatarUrl,
       activityType,
       style: "satelite",
+      recordable: true,
       onReady: () => setReady(true),
       onFail: (m) => setError(m),
       onUserMove: () => {
@@ -422,7 +593,9 @@ export default function Replay3D({
       const dt = now - last;
       last = now;
       elapsedRef.current += dt;
-      const dur = speedMultiplierSeconds(route.total, speedRef.current) * 1000;
+      const dur = recordingRef.current
+        ? recDurRef.current
+        : speedMultiplierSeconds(route.total, speedRef.current) * 1000;
       progressRef.current = Math.min(1, progressRef.current + dt / dur);
       render(progressRef.current, now);
       if (progressRef.current >= 1) {
@@ -471,6 +644,156 @@ export default function Replay3D({
       setStreet(photo ?? "none");
     } catch {
       setStreet("none");
+    }
+  };
+
+  const startRecording = async () => {
+    const scene = sceneRef.current;
+    if (!scene || !ready || recordingRef.current) return;
+    const mime = pickVideoMimeType();
+    if (!videoOk || !mime) {
+      toast.error("Este aparelho não consegue gerar vídeo. Use o compartilhar imagem.");
+      return;
+    }
+    cancelRecRef.current = false;
+    setPlaying(false);
+    playingRef.current = false;
+    setRecPct(0);
+    setRecording(true);
+    setCamMode("seguir");
+    camRef.current = "seguir";
+    progressRef.current = 0;
+    elapsedRef.current = 0;
+    bearingRef.current = lookAheadBearing(route, 0, 80);
+    render(0, performance.now());
+    const avatarImg = await loadAvatarImage(avatarUrl);
+    // Dá tempo do relevo e das imagens do ponto inicial carregarem.
+    await new Promise((r) => setTimeout(r, 1200));
+    if (cancelRecRef.current) {
+      setRecording(false);
+      return;
+    }
+
+    const canvas = document.createElement("canvas");
+    canvas.width = VW;
+    canvas.height = VH;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) {
+      setRecording(false);
+      toast.error("Não foi possível iniciar a gravação.");
+      return;
+    }
+    let recorder: MediaRecorder;
+    const chunks: Blob[] = [];
+    try {
+      const stream = (canvas as HTMLCanvasElement & { captureStream: (fps?: number) => MediaStream }).captureStream(30);
+      recorder = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 3_500_000 });
+    } catch {
+      setRecording(false);
+      toast.error("Não foi possível iniciar a gravação.");
+      return;
+    }
+    recorder.ondataavailable = (e) => {
+      if (e.data && e.data.size > 0) chunks.push(e.data);
+    };
+    const finished = new Promise<Blob | null>((resolve) => {
+      recorder.onstop = () =>
+        resolve(cancelRecRef.current || chunks.length === 0 ? null : new Blob(chunks, { type: mime.split(";")[0] }));
+    });
+
+    const emoji = ACTIVITY_EMOJI[activityType ?? ""] ?? "📍";
+    recDurRef.current = recordingDurationMs(route.total);
+    recordingRef.current = true;
+    recorder.start(500);
+    let raf = 0;
+    const loop = () => {
+      const p = progressRef.current;
+      drawVideoFrame(
+        ctx,
+        scene.map,
+        posRef.current,
+        avatarImg,
+        emoji,
+        { distKm: (p * route.total) / 1000, seconds: p * totalSeconds, altitude: altRef.current, progress: p },
+        fmtTime,
+      );
+      if (recordingRef.current) raf = requestAnimationFrame(loop);
+    };
+    raf = requestAnimationFrame(loop);
+    setPlaying(true);
+
+    await new Promise<void>((resolve) => {
+      const iv = setInterval(() => {
+        setRecPct(progressRef.current);
+        if (progressRef.current >= 1 || cancelRecRef.current) {
+          clearInterval(iv);
+          resolve();
+        }
+      }, 200);
+    });
+    // Segura o último quadro por um instante.
+    if (!cancelRecRef.current) await new Promise((r) => setTimeout(r, 1300));
+    recordingRef.current = false;
+    cancelAnimationFrame(raf);
+    try {
+      recorder.stop();
+    } catch {
+      /* já parou */
+    }
+    const blob = await finished;
+    setPlaying(false);
+    setRecording(false);
+    if (blob) setVideo({ blob, url: URL.createObjectURL(blob) });
+    else if (!cancelRecRef.current) toast.error("O vídeo saiu vazio. Tente de novo.");
+  };
+
+  const cancelRecording = () => {
+    cancelRecRef.current = true;
+    playingRef.current = false;
+    setPlaying(false);
+  };
+
+  const videoExt = video?.blob.type.includes("mp4") ? "mp4" : "webm";
+  const shareVideo = async () => {
+    if (!video) return;
+    setSharingVideo(true);
+    try {
+      await shareContent({
+        file: video.blob,
+        fileName: `outvitar-3d.${videoExt}`,
+        title: "Meu percurso em 3D no OutVitar",
+        text: `${caption} #OutVitar`,
+      });
+    } catch {
+      toast.error("Não foi possível compartilhar.");
+    } finally {
+      setSharingVideo(false);
+    }
+  };
+
+  const publishVideo = async () => {
+    if (!video) return;
+    setPublishing(true);
+    try {
+      const file = new File([video.blob], `outvitar-3d.${videoExt}`, { type: video.blob.type });
+      const url = await uploadCommunityPostVideo(file);
+      const category: CommunityPostCategory =
+        activityType === "pedalada" || activityType === "caminhada" || activityType === "trilha"
+          ? (activityType as CommunityPostCategory)
+          : "outro";
+      await createCommunityPost({
+        text: caption.trim() || "Meu percurso em 3D no OutVitar 🏔️",
+        category,
+        video_url: url,
+        media: [{ type: "video", url }],
+      });
+      void qc.invalidateQueries({ queryKey: ["community-posts"] });
+      toast.success("Publicado na comunidade! 🎉");
+      setVideo(null);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Não foi possível publicar.");
+    } finally {
+      setPublishing(false);
     }
   };
 
@@ -579,6 +902,15 @@ export default function Replay3D({
           >
             Visão geral
           </Chip>
+          {videoOk && (
+            <button
+              onClick={startRecording}
+              disabled={!ready || recording}
+              className="flex items-center gap-1 rounded-full bg-[#f97316] px-3 py-1.5 font-bold text-white disabled:opacity-50"
+            >
+              🎬 Gerar vídeo
+            </button>
+          )}
           {getMapillaryToken() && (
             <button
               onClick={streetHere}
@@ -589,6 +921,76 @@ export default function Replay3D({
           )}
         </div>
       </div>
+
+      {/* Gravando o vídeo: bloqueia toques e mostra o andamento. */}
+      {recording && (
+        <div className="absolute inset-0 z-20 flex flex-col items-center justify-end bg-transparent pb-[calc(var(--sab,0px)+28px)]">
+          <div className="w-[88%] max-w-sm rounded-2xl bg-black/70 p-4 text-center text-white backdrop-blur">
+            <div className="text-sm font-semibold">🎬 Gravando o vídeo em 3D…</div>
+            <div className="mt-2 h-2 overflow-hidden rounded-full bg-white/20">
+              <div className="h-full bg-[#f97316]" style={{ width: `${Math.round(recPct * 100)}%` }} />
+            </div>
+            <div className="mt-1 text-[11px] text-white/70">Deixe esta tela aberta até terminar.</div>
+            <button onClick={cancelRecording} className="mt-3 rounded-full bg-white/15 px-4 py-1.5 text-xs font-semibold">
+              Cancelar
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Vídeo pronto: ver, compartilhar nas redes ou publicar na comunidade. */}
+      {video && (
+        <div className="absolute inset-0 z-30 overflow-y-auto bg-black/95 p-4 pt-[calc(var(--sat,0px)+16px)] text-white">
+          <div className="mx-auto max-w-sm">
+            <div className="flex items-center justify-between">
+              <div className="font-display text-lg font-semibold">Seu vídeo em 3D ✨</div>
+              <button
+                onClick={() => setVideo(null)}
+                aria-label="Fechar"
+                className="grid h-9 w-9 place-items-center rounded-full bg-white/15"
+              >
+                <X size={16} />
+              </button>
+            </div>
+            <video
+              src={video.url}
+              className="mt-3 aspect-[9/16] w-full rounded-2xl bg-black object-cover"
+              controls
+              playsInline
+              autoPlay
+              loop
+              muted
+            />
+            <textarea
+              value={caption}
+              onChange={(e) => setCaption(e.target.value)}
+              rows={2}
+              maxLength={500}
+              className="mt-3 w-full rounded-xl bg-white/10 p-3 text-sm text-white outline-none placeholder:text-white/50"
+              placeholder="Escreva uma legenda…"
+            />
+            <button
+              onClick={shareVideo}
+              disabled={sharingVideo || publishing}
+              className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl bg-[#f97316] py-3.5 text-sm font-bold text-white disabled:opacity-60"
+            >
+              {sharingVideo ? <Loader2 size={16} className="animate-spin" /> : null}
+              📲 Compartilhar nas redes (Instagram, WhatsApp…)
+            </button>
+            <button
+              onClick={publishVideo}
+              disabled={sharingVideo || publishing}
+              className="mt-2 flex w-full items-center justify-center gap-2 rounded-xl bg-white py-3.5 text-sm font-bold text-black disabled:opacity-60"
+            >
+              {publishing ? <Loader2 size={16} className="animate-spin" /> : null}
+              👥 Publicar na comunidade
+            </button>
+            <button onClick={() => setVideo(null)} className="mt-2 w-full py-2 text-xs font-medium text-white/70">
+              Descartar
+            </button>
+          </div>
+        </div>
+      )}
 
       {street && (
         <div className="absolute inset-0 z-10 grid place-items-center bg-black/80 p-4" onClick={() => setStreet(null)}>

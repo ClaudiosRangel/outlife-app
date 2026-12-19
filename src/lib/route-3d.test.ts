@@ -80,3 +80,27 @@ describe("duração do replay", () => {
     expect(speedMultiplierSeconds(10000, 2)).toBeLessThan(speedMultiplierSeconds(10000, 1));
   });
 });
+
+import { coverRect, recordingDurationMs } from "./route-3d";
+describe("exportação do vídeo 3D", () => {
+  it("duração fica entre 20 e 40 s", () => {
+    expect(recordingDurationMs(100)).toBeGreaterThanOrEqual(20000);
+    expect(recordingDurationMs(500000)).toBe(40000);
+    fc.assert(fc.property(fc.double({ min: 0, max: 1e6, noNaN: true }), (m) => {
+      const d = recordingDurationMs(m);
+      expect(d).toBeGreaterThanOrEqual(20000);
+      expect(d).toBeLessThanOrEqual(40000);
+    }));
+  });
+  it("coverRect preenche o destino inteiro sem sobrar borda", () => {
+    const r = coverRect(1000, 500, 720, 1280);
+    expect(r.dh).toBeCloseTo(1280, 5);
+    expect(r.dw).toBeGreaterThanOrEqual(720);
+    expect(r.dx).toBeLessThanOrEqual(0);
+    fc.assert(fc.property(fc.integer({ min: 50, max: 4000 }), fc.integer({ min: 50, max: 4000 }), (w, h) => {
+      const c = coverRect(w, h, 720, 1280);
+      expect(c.dw).toBeGreaterThanOrEqual(720 - 1e-6);
+      expect(c.dh).toBeGreaterThanOrEqual(1280 - 1e-6);
+    }));
+  });
+});

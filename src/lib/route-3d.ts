@@ -94,6 +94,29 @@ export function cameraFor(mode: CameraMode, pos: Pos, elapsedMs: number): Camera
   return { pitch: 66, bearing: pos.bearing, zoom: 16.4 };
 }
 
+/** Duração do vídeo 3D exportado (ms): entre 20 e 40 s, cabe no limite de 60 s/30 MB dos posts. */
+export function recordingDurationMs(totalMeters: number): number {
+  const secs = Math.min(40, Math.max(20, 20 + (totalMeters / 1000) * 1.5));
+  return Math.round(secs * 1000);
+}
+
+/**
+ * Retângulo para desenhar uma imagem src dentro de dst preenchendo tudo
+ * (recorta o excesso, como `object-fit: cover`).
+ */
+export function coverRect(
+  srcW: number,
+  srcH: number,
+  dstW: number,
+  dstH: number,
+): { dx: number; dy: number; dw: number; dh: number; scale: number } {
+  if (!(srcW > 0) || !(srcH > 0)) return { dx: 0, dy: 0, dw: dstW, dh: dstH, scale: 1 };
+  const scale = Math.max(dstW / srcW, dstH / srcH);
+  const dw = srcW * scale;
+  const dh = srcH * scale;
+  return { dx: (dstW - dw) / 2, dy: (dstH - dh) / 2, dw, dh, scale };
+}
+
 /**
  * Duração do replay em segundos: 25 s para trajetos curtos, até 75 s para
  * muito longos; `speed` (1, 2, 4) divide. Nunca menos de 20 s nem mais de 90 s
