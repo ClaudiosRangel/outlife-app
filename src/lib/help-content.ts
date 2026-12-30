@@ -197,10 +197,12 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "Escolha o formato: Completo, Foto + estatísticas, Linha discreta, Número gigante, Adesivo: números ou Adesivo: trajeto.",
       "Escolha o fundo: a foto da atividade, uma foto da galeria ou o fundo escuro.",
       "Toque em Compartilhar e escolha o Instagram, o WhatsApp ou outro app.",
+      "Para postar direto: toque em Postar no Instagram. O editor de Stories abre já com a imagem (ou o vídeo) e é só publicar.",
     ],
     tips: [
       "Os adesivos são PNG transparente: salve e coloque sobre qualquer foto ou vídeo nos Stories.",
       "Os números ficam abaixo da faixa onde o Instagram mostra seu nome e foto.",
+      "Se o botão Postar no Instagram abrir o menu comum, é porque o Instagram não está instalado ou o recurso ainda não foi ligado pela equipe. Dá para compartilhar pelo menu do mesmo jeito.",
     ],
     keywords: ["compartilhar", "story", "instagram", "adesivo", "sticker", "foto", "trajeto", "formato", "whatsapp"],
   },

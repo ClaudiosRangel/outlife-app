@@ -1,5 +1,5 @@
 // Bandeira ondulando: desenha a imagem em fatias verticais com um
-// deslocamento senoidal (mastro à esquerda, ponta livre à direita) e um
+// deslocamento senoidal (lado esquerdo parado, ponta livre à direita) e um
 // sombreado leve nas "dobras". Respeita "reduzir movimento".
 import { useEffect, useRef } from "react";
 import { flagWave, shadeFor } from "@/lib/flag-wave";
@@ -44,8 +44,6 @@ export function FlagWave({
       canvas.style.height = `${h + pad * 2}px`;
       wrap.style.width = `${w}px`;
       wrap.style.height = `${h + pad * 2}px`;
-      wrap.style.setProperty("--flag-pad", `${pad}px`);
-      wrap.style.setProperty("--flag-h", `${h}px`);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
       const strip = 3; // largura de cada fatia (px da tela)
@@ -93,33 +91,6 @@ export function FlagWave({
 
   return (
     <div ref={wrapRef} className="relative" style={{ width: 0, height: 0 }}>
-      {/* Mastro: ocupa a altura da bandeira e passa um pouco acima e abaixo. */}
-      <div
-        aria-hidden
-        className="absolute"
-        style={{
-          left: -9,
-          top: "calc(var(--flag-pad, 0px) - 26px)",
-          width: 9,
-          height: "calc(var(--flag-h, 0px) + 140px)",
-          borderRadius: 6,
-          background: "linear-gradient(90deg,#5b3a1c,#b9893f 45%,#e8c777 55%,#6b4423)",
-          boxShadow: "0 6px 14px rgba(0,0,0,.45)",
-        }}
-      />
-      <div
-        aria-hidden
-        className="absolute"
-        style={{
-          left: -13,
-          top: "calc(var(--flag-pad, 0px) - 40px)",
-          width: 17,
-          height: 17,
-          borderRadius: 9999,
-          background: "radial-gradient(circle at 35% 30%,#fff3c4,#d9a441 55%,#8a5a1b)",
-          boxShadow: "0 3px 8px rgba(0,0,0,.5)",
-        }}
-      />
       <canvas ref={canvasRef} style={{ display: "block", filter: "drop-shadow(0 14px 18px rgba(0,0,0,.5))" }} />
     </div>
   );

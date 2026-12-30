@@ -106,4 +106,65 @@ public class NativeSharePlugin extends Plugin {
             call.reject("Falha ao abrir a folha de compartilhamento: " + e.getMessage(), e);
         }
     }
+
+    /**
+     * Abre o editor de Stories do Instagram já com a mídia carregada.
+     * Documentação da Meta: intent "com.instagram.share.ADD_TO_STORY" com o
+     * Facebook App ID em "source_application"; fundo via data+type e adesivo
+     * via "interactive_asset_uri". Rejeita com "INSTAGRAM_NOT_INSTALLED" quando
+     * o Instagram não é encontrado (o JS então usa o menu normal).
+     */
+    @PluginMethod
+    public void shareToInstagramStories(PluginCall call) {
+        String base64Data = call.getString("data");
+        String fileName = call.getString("fileName");
+        String mimeType = call.getString("mimeType", "image/jpeg");
+        String appId = call.getString("appId");
+        String asset = call.getString("asset", "background");
+        String mediaKind = call.getString("mediaKind", "image");
+
+        if (base64Data == null || fileName == null || fileName.isEmpty() || appId == null || !appId.matches("\\d{8,20}")) {
+            call.reject("Parâmetros inválidos para o Instagram.");
+            return;
+        }
+
+        final String instagramPackage = "com.instagram.android";
+        try {
+            byte[] bytes = Base64.decode(base64Data, Base64.DEFAULT);
+            String safeName = fileName.replace("/", "_");
+            File outFile = new File(getContext().getCacheDir(), safeName);
+            try (FileOutputStream out = new FileOutputStream(outFile)) {
+                out.write(bytes);
+            }
+            Uri fileUri = FileProvider.getUriForFile(
+                getContext(),
+                getContext().getPackageName() + ".fileprovider",
+                outFile
+            );
+
+            Intent intent = new Intent("com.instagram.share.ADD_TO_STORY");
+            intent.putExtra("source_application", appId);
+            intent.setFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            if ("sticker".equals(asset)) {
+                intent.setType("image/*");
+                intent.putExtra("interactive_asset_uri", fileUri);
+            } else {
+                intent.setDataAndType(fileUri, "video".equals(mediaKind) ? "video/mp4" : mimeType);
+            }
+            getContext().grantUriPermission(instagramPackage, fileUri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
+
+            if (getContext().getPackageManager().resolveActivity(intent, 0) == null) {
+                call.reject("INSTAGRAM_NOT_INSTALLED");
+                return;
+            }
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            getContext().startActivity(intent);
+
+            JSObject result = new JSObject();
+            result.put("value", true);
+            call.resolve(result);
+        } catch (Exception e) {
+            call.reject("Falha ao abrir o Instagram: " + e.getMessage(), e);
+        }
+    }
 }

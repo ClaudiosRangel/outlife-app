@@ -6,6 +6,8 @@ import { toast } from "sonner";
 import { ImagePlus, Loader2, Share2 } from "lucide-react";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { shareContent } from "@/lib/share";
+import { Capacitor } from "@capacitor/core";
+import { postToInstagram, useInstagramAppId } from "@/lib/instagram-share";
 import {
   generateActivityStory,
   isTransparentStyle,
@@ -42,6 +44,8 @@ export function ShareStudioSheet({
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [sharing, setSharing] = useState(false);
+  const [igBusy, setIgBusy] = useState(false);
+  const igAppId = useInstagramAppId();
   const inputRef = useRef<HTMLInputElement>(null);
 
   const transparent = isTransparentStyle(style);
@@ -116,6 +120,22 @@ export function ShareStudioSheet({
       toast.error("Não foi possível compartilhar.");
     } finally {
       setSharing(false);
+    }
+  };
+
+  const postInstagram = async () => {
+    if (!blob) return;
+    setIgBusy(true);
+    try {
+      const r = await postToInstagram({ blob, appId: igAppId, transparent });
+      if (r !== "stories") {
+        if (r.fallback === "instagram-indisponivel") toast.info("Não achei o Instagram neste aparelho. Abrindo o menu de compartilhar.");
+        await share();
+      }
+    } catch {
+      toast.error("Não foi possível abrir o Instagram.");
+    } finally {
+      setIgBusy(false);
     }
   };
 
@@ -226,6 +246,17 @@ export function ShareStudioSheet({
           {sharing ? <Loader2 size={16} className="animate-spin" /> : <Share2 size={16} />}
           {transparent ? "Compartilhar adesivo" : "Compartilhar"}
         </button>
+        {Capacitor.isNativePlatform() && (
+          <button
+            type="button"
+            onClick={postInstagram}
+            disabled={!blob || busy || sharing || igBusy}
+            className="mt-2 flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#f58529] via-[#dd2a7b] to-[#8134af] py-3.5 text-sm font-bold text-white shadow-card disabled:opacity-60"
+          >
+            {igBusy ? <Loader2 size={16} className="animate-spin" /> : null}
+            📸 Postar no Instagram
+          </button>
+        )}
         <p className="mb-4 mt-2 text-center text-[11px] text-muted-foreground">
           Os números ficam afastados da faixa de cima do Instagram e do WhatsApp.
         </p>

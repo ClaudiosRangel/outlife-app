@@ -18,8 +18,59 @@ public class NativeSharePlugin: CAPPlugin, CAPBridgedPlugin {
     public let identifier = "NativeSharePlugin"
     public let jsName = "NativeShare"
     public let pluginMethods: [CAPPluginMethod] = [
-        CAPPluginMethod(name: "shareFile", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "shareFile", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "shareToInstagramStories", returnType: CAPPluginReturnPromise)
     ]
+
+    /**
+     * Abre o editor de Stories do Instagram já com a mídia. Documentação da
+     * Meta: a mídia vai na área de transferência (com chaves próprias) e o app
+     * abre `instagram-stories://share?source_application=<Facebook App ID>`.
+     * Rejeita com "INSTAGRAM_NOT_INSTALLED" quando o Instagram não está
+     * instalado (o JS então usa o menu normal). Exige `instagram-stories` em
+     * LSApplicationQueriesSchemes (Info.plist).
+     */
+    @objc func shareToInstagramStories(_ call: CAPPluginCall) {
+        let base64 = call.getString("data") ?? ""
+        let appId = call.getString("appId") ?? ""
+        let asset = call.getString("asset") ?? "background"
+        let mediaKind = call.getString("mediaKind") ?? "image"
+
+        // App ID só com dígitos (8 a 20), nada de caracteres soltos na URL.
+        let digits = CharacterSet.decimalDigits
+        let validId = appId.count >= 8 && appId.count <= 20 && appId.unicodeScalars.allSatisfy { digits.contains($0) }
+        guard validId, let bytes = Data(base64Encoded: base64, options: .ignoreUnknownCharacters), !bytes.isEmpty else {
+            call.reject("Parâmetros inválidos para o Instagram.")
+            return
+        }
+        guard let url = URL(string: "instagram-stories://share?source_application=\(appId)") else {
+            call.reject("Endereço inválido do Instagram.")
+            return
+        }
+
+        DispatchQueue.main.async {
+            guard UIApplication.shared.canOpenURL(url) else {
+                call.reject("INSTAGRAM_NOT_INSTALLED")
+                return
+            }
+            var item: [String: Any] = [:]
+            if asset == "sticker" {
+                item["com.instagram.sharedSticker.stickerImage"] = bytes
+            } else if mediaKind == "video" {
+                item["com.instagram.sharedSticker.backgroundVideo"] = bytes
+            } else {
+                item["com.instagram.sharedSticker.backgroundImage"] = bytes
+            }
+            UIPasteboard.general.setItems([item], options: [.expirationDate: Date().addingTimeInterval(300)])
+            UIApplication.shared.open(url, options: [:]) { ok in
+                if ok {
+                    call.resolve(["value": true])
+                } else {
+                    call.reject("Não foi possível abrir o Instagram.")
+                }
+            }
+        }
+    }
 
     @objc func shareFile(_ call: CAPPluginCall) {
         let base64 = call.getString("data") ?? ""

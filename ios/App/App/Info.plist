@@ -95,5 +95,12 @@
 	     TestFlight/App Store Connect a cada nova build. -->
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
+	<!-- Permite ao app verificar se o Instagram está instalado (postar direto
+	     nos Stories). -->
+	<key>LSApplicationQueriesSchemes</key>
+	<array>
+		<string>instagram-stories</string>
+		<string>instagram</string>
+	</array>
 </dict>
 </plist>

@@ -27,6 +27,8 @@ import { canExportVideo, pickVideoMimeType } from "@/lib/activity-video-export";
 import { createCommunityPost, uploadCommunityPostVideo, type CommunityPostCategory } from "@/lib/api";
 import { shareContent } from "@/lib/share";
 import { coverRect, recordingDurationMs } from "@/lib/route-3d";
+import { Capacitor } from "@capacitor/core";
+import { postToInstagram, useInstagramAppId } from "@/lib/instagram-share";
 
 // ---- Vídeo 3D (gravado a partir do mapa, para compartilhar/publicar) ----
 const VW = 720;
@@ -496,6 +498,8 @@ export default function Replay3D({
   const [caption, setCaption] = useState("Meu percurso em 3D no OutVitar 🏔️");
   const [publishing, setPublishing] = useState(false);
   const [sharingVideo, setSharingVideo] = useState(false);
+  const [igBusy, setIgBusy] = useState(false);
+  const igAppId = useInstagramAppId();
   const recordingRef = useRef(false);
   const recDurRef = useRef(30000);
   const cancelRecRef = useRef(false);
@@ -771,6 +775,26 @@ export default function Replay3D({
     }
   };
 
+  const postVideoInstagram = async () => {
+    if (!video) return;
+    setIgBusy(true);
+    try {
+      const r = await postToInstagram({ blob: video.blob, appId: igAppId });
+      if (r !== "stories") {
+        if (r.fallback === "webm-android") {
+          toast.info("No Android o Instagram não aceita este formato direto. Escolha o Instagram no menu a seguir.");
+        } else if (r.fallback === "instagram-indisponivel") {
+          toast.info("Não achei o Instagram neste aparelho. Abrindo o menu de compartilhar.");
+        }
+        await shareVideo();
+      }
+    } catch {
+      toast.error("Não foi possível abrir o Instagram.");
+    } finally {
+      setIgBusy(false);
+    }
+  };
+
   const publishVideo = async () => {
     if (!video) return;
     setPublishing(true);
@@ -977,6 +1001,16 @@ export default function Replay3D({
               {sharingVideo ? <Loader2 size={16} className="animate-spin" /> : null}
               📲 Compartilhar nas redes (Instagram, WhatsApp…)
             </button>
+            {Capacitor.isNativePlatform() && (
+              <button
+                onClick={postVideoInstagram}
+                disabled={sharingVideo || publishing || igBusy}
+                className="mt-2 flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#f58529] via-[#dd2a7b] to-[#8134af] py-3.5 text-sm font-bold text-white disabled:opacity-60"
+              >
+                {igBusy ? <Loader2 size={16} className="animate-spin" /> : null}
+                📸 Postar no Instagram (Stories)
+              </button>
+            )}
             <button
               onClick={publishVideo}
               disabled={sharingVideo || publishing}

@@ -19,6 +19,18 @@ interface NativeSharePlugin {
     title?: string;
     text?: string;
   }): Promise<{ value: boolean }>;
+  /**
+   * Abre o editor de Stories do Instagram já com o arquivo (fundo ou adesivo).
+   * Rejeita com a mensagem "INSTAGRAM_NOT_INSTALLED" quando não dá.
+   */
+  shareToInstagramStories(options: {
+    data: string; // base64
+    fileName: string;
+    mimeType: string;
+    appId: string; // Facebook App ID (só dígitos)
+    asset: "background" | "sticker";
+    mediaKind: "video" | "image";
+  }): Promise<{ value: boolean }>;
 }
 
 export const NativeShare = registerPlugin<NativeSharePlugin>("NativeShare");

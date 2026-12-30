@@ -47,7 +47,7 @@ export function BrandSplash() {
     >
       {/* A bandeira carrega escondida; quando pronta, entra no lugar do logo. */}
       <div className={flagReady ? "" : "pointer-events-none absolute opacity-0"}>
-        <div className="pl-3">
+        <div>
           <FlagWave src={bandeira} onReady={() => setFlagReady(true)} />
         </div>
       </div>

@@ -11,6 +11,7 @@ import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
 import { useAuth } from "@/hooks/use-auth";
 import { isCurrentUserAdmin, fetchAppContent, upsertAppContent } from "@/lib/api";
+import { INSTAGRAM_APP_ID_KEY, isValidFacebookAppId } from "@/lib/instagram-share";
 
 export const Route = createFileRoute("/admin/conteudo")({
   component: AdminContent,
@@ -56,6 +57,7 @@ function AdminContent() {
   const [refEnabled, setRefEnabled] = useState(true);
   const [refPercent, setRefPercent] = useState("15");
   const [refDays, setRefDays] = useState("60");
+  const [igAppId, setIgAppId] = useState("");
 
   useEffect(() => {
     if (content) {
@@ -64,6 +66,7 @@ function AdminContent() {
       setRefEnabled((content["referral.enabled"] ?? "true") === "true");
       setRefPercent(content["referral.discount_percent"] ?? "15");
       setRefDays(content["referral.coupon_days"] ?? "60");
+      setIgAppId(content[INSTAGRAM_APP_ID_KEY] ?? "");
     }
   }, [content]);
 
@@ -75,6 +78,21 @@ function AdminContent() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["app-content"] });
       toast.success(t("adminContent.saved"));
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  const saveInstagramMutation = useMutation({
+    mutationFn: async () => {
+      const v = igAppId.trim();
+      if (v !== "" && !isValidFacebookAppId(v)) {
+        throw new Error("O App ID do Facebook tem só números (de 8 a 20 dígitos).");
+      }
+      await upsertAppContent(INSTAGRAM_APP_ID_KEY, v);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["app-content"] });
+      toast.success("App ID salvo.");
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -247,6 +265,7 @@ function AdminContent() {
           <Save size={16} /> {saveReferralMutation.isPending ? t("common.loading") : t("common.save")}
         </button>
       </section>
+
     </div>
   );
 }
