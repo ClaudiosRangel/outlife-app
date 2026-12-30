@@ -1077,8 +1077,17 @@ function PostComments({
         <input
           value={commentText}
           onChange={(e) => setCommentText(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && !e.shiftKey && commentText.trim().length > 0 && !commentMutation.isPending) {
+              e.preventDefault();
+              handleSubmitComment();
+            }
+          }}
+          enterKeyHint="send"
+          autoComplete="off"
+          maxLength={1000}
           placeholder={replyingTo ? t("community.replyPlaceholder") : t("community.commentPlaceholder")}
-          className="flex-1 rounded-full border border-border bg-card px-3 py-2 text-base outline-none md:text-xs"
+          className="min-w-0 flex-1 rounded-full border border-border bg-card px-3 py-2 text-base text-foreground caret-primary outline-none placeholder:text-muted-foreground md:text-xs"
         />
         <button
           onClick={handleSubmitComment}
